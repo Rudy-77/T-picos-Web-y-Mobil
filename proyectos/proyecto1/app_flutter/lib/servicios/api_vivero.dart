@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../modelos/caracteristicas.dart';
+import '../modelos/modelo_ia.dart';
 import '../modelos/pedido.dart';
 import '../modelos/producto.dart';
 import '../modelos/recomendacion.dart';
@@ -49,15 +50,33 @@ class ApiVivero {
     return Producto.fromJson(datos);
   }
 
-  Future<Recomendacion> recomendar(Caracteristicas caracteristicas) async {
-    final datos = await _enviar('/api/recomendar/', caracteristicas.toJson());
+  Future<List<ModeloIA>> listarModelos() async {
+    final datos = await _pedir(() => _cliente.get(Uri.parse('$baseUrl/api/modelos/')));
+    return (datos['modelos'] as List)
+        .map((m) => ModeloIA.fromJson(m as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Recomendacion> recomendar(
+    Caracteristicas caracteristicas, {
+    String modelo = modeloPredeterminado,
+  }) async {
+    final datos = await _enviar('/api/recomendar/', {
+      ...caracteristicas.toJson(),
+      'modelo': modelo,
+    });
     return Recomendacion.fromJson(datos['resultado'] as Map<String, dynamic>);
   }
 
-  // No se manda el resultado: el servidor lo vuelve a calcular.
-  Future<Pedido> registrarPedido(Caracteristicas caracteristicas, {int? productoId}) async {
+  // No se manda el resultado: el servidor lo vuelve a calcular con el modelo elegido.
+  Future<Pedido> registrarPedido(
+    Caracteristicas caracteristicas, {
+    int? productoId,
+    String modelo = modeloPredeterminado,
+  }) async {
     final cuerpo = {
       ...caracteristicas.toJson(),
+      'modelo': modelo,
       'producto_id': ?productoId, // se omite si es null
     };
     return Pedido.fromJson(await _enviar('/api/pedidos/', cuerpo));

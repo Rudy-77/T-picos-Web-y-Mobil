@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../modelos/caracteristicas.dart';
+import '../modelos/modelo_ia.dart';
 import '../modelos/pedido.dart';
 import '../modelos/producto.dart';
 import '../modelos/recomendacion.dart';
@@ -14,12 +15,14 @@ class PantallaConfirmacion extends StatefulWidget {
   final ApiVivero api;
   final Caracteristicas caracteristicas;
   final Producto? producto;
+  final String modelo;
 
   const PantallaConfirmacion({
     super.key,
     required this.api,
     required this.caracteristicas,
     this.producto,
+    this.modelo = modeloPredeterminado,
   });
 
   @override
@@ -35,8 +38,11 @@ class _PantallaConfirmacionState extends State<PantallaConfirmacion> {
     _pedido = _registrar();
   }
 
-  Future<Pedido> _registrar() =>
-      widget.api.registrarPedido(widget.caracteristicas, productoId: widget.producto?.id);
+  Future<Pedido> _registrar() => widget.api.registrarPedido(
+    widget.caracteristicas,
+    productoId: widget.producto?.id,
+    modelo: widget.modelo,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +86,7 @@ class _PantallaConfirmacionState extends State<PantallaConfirmacion> {
                       'Envío: ${nombreEnvio(pedido.resultado.envio)}'
                       '${pedido.resultado.corregidoPorReglas ? ' (corregido por las reglas)' : ''}',
                     ),
+                    Text('Modelo: ${pedido.resultado.modeloNombre}'),
                     if (pedido.producto != null)
                       Text('Producto: ${pedido.producto} × ${pedido.cantidad}'),
                     const SizedBox(height: 24),

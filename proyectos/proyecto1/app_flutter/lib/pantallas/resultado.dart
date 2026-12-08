@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../modelos/caracteristicas.dart';
+import '../modelos/modelo_ia.dart';
 import '../modelos/producto.dart';
 import '../modelos/recomendacion.dart';
 import '../servicios/api_vivero.dart';
@@ -14,12 +15,14 @@ class PantallaResultado extends StatefulWidget {
   final ApiVivero api;
   final Caracteristicas caracteristicas;
   final Producto? producto;
+  final String modelo;
 
   const PantallaResultado({
     super.key,
     required this.api,
     required this.caracteristicas,
     this.producto,
+    this.modelo = modeloPredeterminado,
   });
 
   @override
@@ -32,11 +35,11 @@ class _PantallaResultadoState extends State<PantallaResultado> {
   @override
   void initState() {
     super.initState();
-    _recomendacion = widget.api.recomendar(widget.caracteristicas);
+    _recomendacion = widget.api.recomendar(widget.caracteristicas, modelo: widget.modelo);
   }
 
   void _reintentar() => setState(() {
-    _recomendacion = widget.api.recomendar(widget.caracteristicas);
+    _recomendacion = widget.api.recomendar(widget.caracteristicas, modelo: widget.modelo);
   });
 
   @override
@@ -66,6 +69,7 @@ class _PantallaResultadoState extends State<PantallaResultado> {
                           api: widget.api,
                           caracteristicas: widget.caracteristicas,
                           producto: widget.producto,
+                          modelo: widget.modelo,
                         ),
                       ),
                     ),
