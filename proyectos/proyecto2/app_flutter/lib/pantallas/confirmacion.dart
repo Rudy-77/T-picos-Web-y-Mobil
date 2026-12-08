@@ -6,7 +6,6 @@ import '../modelos/pedido.dart';
 import '../modelos/producto.dart';
 import '../modelos/recomendacion.dart';
 import '../servicios/api_vivero.dart';
-import '../tema.dart';
 import '../widgets/estados.dart';
 import '../widgets/estilo.dart';
 
@@ -64,30 +63,50 @@ class _PantallaConfirmacionState extends State<PantallaConfirmacion> {
           }
           final pedido = estado.data!;
           final tema = Theme.of(context);
+          // Con scroll para que el botón no quede fuera con texto grande.
           return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(Icons.check_circle, size: 56, color: Colores.exito),
+                    Icon(Icons.check_circle, size: 56, color: tema.colorScheme.primary),
                     const SizedBox(height: 12),
-                    Text('Pedido registrado', style: tema.textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      pedido.folio,
-                      style: tema.textTheme.headlineSmall?.copyWith(color: Colores.dorado),
-                    ),
-                    const SizedBox(height: 8),
                     Text(
-                      'Envío: ${nombreEnvio(pedido.resultado.envio)}'
-                      '${pedido.resultado.corregidoPorReglas ? ' (corregido por las reglas)' : ''}',
+                      'Pedido registrado',
+                      textAlign: TextAlign.center,
+                      style: tema.textTheme.titleLarge,
                     ),
-                    Text('Modelo: ${pedido.resultado.modeloNombre}'),
-                    if (pedido.producto != null)
-                      Text('Producto: ${pedido.producto} × ${pedido.cantidad}'),
+                    const SizedBox(height: 16),
+                    Etiqueta(
+                      child: SelectableText(
+                        pedido.folio,
+                        textAlign: TextAlign.center,
+                        style: tema.textTheme.headlineSmall,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 4,
+                          children: [
+                            Text(
+                              'Envío: ${nombreEnvio(pedido.resultado.envio)}'
+                              '${pedido.resultado.corregidoPorReglas ? ' (corregido por las reglas)' : ''}',
+                              style: tema.textTheme.titleMedium,
+                            ),
+                            Text('Modelo: ${pedido.resultado.modeloNombre}'),
+                            if (pedido.producto != null)
+                              Text('Producto: ${pedido.producto} × ${pedido.cantidad}'),
+                          ],
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 24),
                     Presionable(
                       child: FilledButton(

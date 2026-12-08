@@ -6,7 +6,6 @@ import '../modelos/producto.dart';
 import '../modelos/recomendacion.dart';
 import '../modelos/respuesta_asistente.dart';
 import '../servicios/api_vivero.dart';
-import '../tema.dart';
 import '../widgets/estilo.dart';
 import 'detalle_producto.dart';
 import 'formulario_envio.dart';
@@ -153,8 +152,9 @@ class _PantallaChatState extends State<PantallaChat> {
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(16),
+            SafeArea(
+              top: false,
+              minimum: const EdgeInsets.all(16),
               child: TextField(
                 controller: _texto,
                 textInputAction: TextInputAction.send,
@@ -192,32 +192,30 @@ class _Burbuja extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final respuesta = mensaje.respuesta;
+    final tema = Theme.of(context);
+    final colores = tema.colorScheme;
+    final mio = mensaje.delComprador;
     return Align(
-      alignment: mensaje.delComprador ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: mio ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: mio ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: mensaje.delComprador ? Colores.morado : Colores.superficie,
-                borderRadius: BorderRadius.circular(14),
-                border: mensaje.esError ? Border.all(color: Colores.error) : null,
+            _Globo(
+              mio: mio,
+              esError: mensaje.esError,
+              child: Text(
+                mensaje.texto,
+                style: tema.textTheme.bodyLarge?.copyWith(color: mio ? colores.onPrimary : null),
               ),
-              child: Text(mensaje.texto),
             ),
             if (alReintentar != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Presionable(
-                  child: OutlinedButton.icon(
-                    onPressed: alReintentar,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Reintentar'),
-                  ),
+              Presionable(
+                child: OutlinedButton.icon(
+                  onPressed: alReintentar,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Reintentar'),
                 ),
               ),
             if (respuesta != null) ...[
@@ -225,12 +223,19 @@ class _Burbuja extends StatelessWidget {
                 Card(
                   clipBehavior: Clip.antiAlias,
                   child: ListTile(
-                    title: Text(producto.nombre),
-                    subtitle: Text(
-                      producto.categoria,
-                      style: const TextStyle(color: Colores.textoTenue),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    leading: Insignia(iconoCategoria(producto.categoria)),
+                    title: Text(producto.nombre, style: tema.textTheme.titleMedium),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(producto.categoria, style: TextStyle(color: colores.onSurfaceVariant)),
+                        Text(
+                          '\$${producto.precioMxn.toStringAsFixed(2)}',
+                          style: tema.textTheme.titleLarge,
+                        ),
+                      ],
                     ),
-                    trailing: Text('\$${producto.precioMxn.toStringAsFixed(2)}'),
                     onTap: () => alAbrirProducto(producto),
                   ),
                 ),
@@ -251,6 +256,41 @@ class _Burbuja extends StatelessWidget {
   }
 }
 
+// La esquina casi recta señala quién habla: abajo a la derecha el comprador.
+class _Globo extends StatelessWidget {
+  final bool mio;
+  final bool esError;
+  final Widget child;
+
+  const _Globo({this.mio = false, this.esError = false, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = Theme.of(context).colorScheme;
+    const redonda = Radius.circular(12);
+    const recta = Radius.circular(2);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: esError
+            ? colores.surfaceContainer
+            : mio
+            ? colores.primary
+            : colores.primaryContainer,
+        borderRadius: BorderRadius.only(
+          topLeft: redonda,
+          topRight: redonda,
+          bottomLeft: mio ? redonda : recta,
+          bottomRight: mio ? recta : redonda,
+        ),
+        border: esError ? Border.all(color: colores.error) : null,
+      ),
+      child: child,
+    );
+  }
+}
+
 class _ResumenDelPedido extends StatelessWidget {
   final ResumenPedido pedido;
 
@@ -259,17 +299,18 @@ class _ResumenDelPedido extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Etiqueta(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(pedido.folio, style: tema.textTheme.titleMedium?.copyWith(color: Colores.dorado)),
-            const SizedBox(height: 4),
+            Text(pedido.folio, style: tema.textTheme.titleLarge),
+            const SizedBox(height: 8),
             Text(
               'Envío: ${nombreEnvio(pedido.envio)}'
               '${pedido.corregidoPorReglas ? ' (corregido por las reglas)' : ''}',
+              style: tema.textTheme.titleSmall,
             ),
             if (pedido.producto != null) Text('Producto: ${pedido.producto} × ${pedido.cantidad}'),
             Text('${pedido.empaque} · ${pedido.dias} día(s)'),
@@ -287,9 +328,8 @@ class _Escribiendo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Align(
     alignment: Alignment.centerLeft,
-    child: Padding(
-      padding: EdgeInsets.symmetric(vertical: 8),
-      child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3)),
+    child: _Globo(
+      child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 3)),
     ),
   );
 }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../modelos/caracteristicas.dart';
 import '../modelos/producto.dart';
 import '../servicios/api_vivero.dart';
-import '../tema.dart';
 import '../widgets/estados.dart';
 import '../widgets/estilo.dart';
 import 'chat.dart';
@@ -61,6 +60,33 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => pantalla));
   }
 
+  Widget _tarjeta(Producto p) {
+    final tema = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: Insignia(iconoCategoria(p.categoria)),
+        title: Text(p.nombre, style: tema.textTheme.titleMedium),
+        // El precio va abajo: a un lado, con texto grande, dejaba sin espacio al nombre.
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              [
+                p.categoria,
+                if (p.tipoPlanta != null) tiposPlanta[p.tipoPlanta] ?? p.tipoPlanta!,
+              ].join(' · '),
+              style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
+            ),
+            Text('\$${p.precioMxn.toStringAsFixed(2)}', style: tema.textTheme.titleLarge),
+          ],
+        ),
+        onTap: () => _abrir(PantallaDetalleProducto(api: widget.api, productoId: p.id)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -88,6 +114,7 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
         ),
       ),
       body: AnchoMaximo(
+        ancho: 1000,
         child: Column(
           children: [
             Padding(
@@ -138,26 +165,24 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
                   if (productos.isEmpty) {
                     return const VistaVacia('No hay productos que coincidan con la búsqueda.');
                   }
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                    itemCount: productos.length,
-                    itemBuilder: (context, i) {
-                      final p = productos[i];
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          leading: Icon(_iconoCategoria(p.categoria)),
-                          title: Text(p.nombre),
-                          subtitle: Text(
-                            [
-                              p.categoria,
-                              if (p.tipoPlanta != null) tiposPlanta[p.tipoPlanta] ?? p.tipoPlanta!,
-                            ].join(' · '),
-                            style: const TextStyle(color: Colores.textoTenue),
-                          ),
-                          trailing: Text('\$${p.precioMxn.toStringAsFixed(2)}'),
-                          onTap: () =>
-                              _abrir(PantallaDetalleProducto(api: widget.api, productoId: p.id)),
+                  // Dos columnas cuando hay espacio (Chrome); una en celular.
+                  return LayoutBuilder(
+                    builder: (context, medidas) {
+                      final columnas = medidas.maxWidth >= 700 ? 2 : 1;
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                        itemCount: (productos.length / columnas).ceil(),
+                        itemBuilder: (context, fila) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 8,
+                          children: [
+                            for (var i = fila * columnas; i < (fila + 1) * columnas; i++)
+                              Expanded(
+                                child: i < productos.length
+                                    ? _tarjeta(productos[i])
+                                    : const SizedBox(),
+                              ),
+                          ],
                         ),
                       );
                     },
@@ -171,11 +196,3 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
     );
   }
 }
-
-IconData _iconoCategoria(String categoria) => switch (categoria) {
-  'planta' => Icons.local_florist,
-  'maceta' => Icons.inventory_2,
-  'sustrato' => Icons.landscape,
-  'fertilizante' => Icons.science,
-  _ => Icons.category,
-};

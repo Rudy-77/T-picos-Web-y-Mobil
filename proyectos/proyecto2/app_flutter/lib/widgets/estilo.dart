@@ -28,6 +28,64 @@ class AnchoMaximo extends StatelessWidget {
   );
 }
 
+// Forma de etiqueta de maceta (esquinas izquierdas cortadas y perforación).
+// Solo para lo que hay que leer primero: el envío recomendado y el folio.
+class Etiqueta extends StatelessWidget {
+  final Widget child;
+
+  const Etiqueta({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = Theme.of(context).colorScheme;
+    return Material(
+      color: colores.tertiary,
+      textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colores.onTertiary),
+      shape: const BeveledRectangleBorder(
+        borderRadius: BorderRadius.horizontal(left: Radius.circular(24)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 16),
+          CircleAvatar(radius: 6, backgroundColor: colores.surface),
+          Expanded(
+            child: Padding(padding: const EdgeInsets.all(16), child: child),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Ícono sobre un cuadro verde pálido.
+class Insignia extends StatelessWidget {
+  final IconData icono;
+
+  const Insignia(this.icono, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = Theme.of(context).colorScheme;
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: colores.primaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(icono, color: colores.primary),
+    );
+  }
+}
+
+IconData iconoCategoria(String categoria) => switch (categoria) {
+  'planta' => Icons.local_florist_outlined,
+  'maceta' => Icons.yard_outlined,
+  'sustrato' => Icons.grass,
+  'fertilizante' => Icons.science_outlined,
+  _ => Icons.category_outlined,
+};
+
 // Uso Listener para no quitarle el toque al botón que envuelve.
 class Presionable extends StatefulWidget {
   final Widget child;
@@ -52,7 +110,9 @@ class _PresionableState extends State<Presionable> {
     onPointerCancel: (_) => _cambiar(false),
     child: AnimatedScale(
       scale: _presionado ? 0.95 : 1,
-      duration: const Duration(milliseconds: 120),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
       curve: Curves.easeOut,
       child: widget.child,
     ),

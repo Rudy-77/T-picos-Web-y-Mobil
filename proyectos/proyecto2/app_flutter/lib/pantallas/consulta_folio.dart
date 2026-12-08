@@ -66,13 +66,27 @@ class _PantallaConsultaFolioState extends State<PantallaConsultaFolio> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(pedido.folio, style: Theme.of(context).textTheme.titleLarge),
-                      Text(
-                        'Registrado: ${fecha.day}/${fecha.month}/${fecha.year} '
-                        '${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}',
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 4,
+                            children: [
+                              Text(pedido.folio, style: Theme.of(context).textTheme.headlineSmall),
+                              Text(
+                                'Registrado: ${fecha.day}/${fecha.month}/${fecha.year} '
+                                '${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              if (pedido.producto != null)
+                                Text('Producto: ${pedido.producto} × ${pedido.cantidad}'),
+                            ],
+                          ),
+                        ),
                       ),
-                      if (pedido.producto != null)
-                        Text('Producto: ${pedido.producto} × ${pedido.cantidad}'),
                       const SizedBox(height: 12),
                       PanelRecomendacion(recomendacion: pedido.resultado),
                     ],
