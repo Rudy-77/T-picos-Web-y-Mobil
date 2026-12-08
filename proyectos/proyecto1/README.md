@@ -234,5 +234,5 @@ La recomendación, la confirmación y la consulta por folio muestran qué modelo
 - Los pedidos registrados antes del selector no guardaban el modelo, y la app los muestra como árbol porque era el único. La base entregada no tiene pedidos.
 - El folio se ordena como texto: funciona hasta 9 999 pedidos por día.
 - Si se pierde la respuesta de un `POST /api/pedidos/` y el usuario pulsa "Reintentar", podría registrarse un pedido duplicado (no hay llave de idempotencia).
-- Las fuentes (Barlow Condensed y Barlow, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.
+- Las fuentes (Bricolage Grotesque para títulos y Atkinson Hyperlegible para el texto, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.
 - La compilación *release* de Android se firma con las llaves de depuración (configuración por defecto de Flutter); sirve para pruebas, no para publicar.
