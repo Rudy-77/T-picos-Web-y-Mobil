@@ -153,6 +153,10 @@ class PruebasResponder(TestCaseSimple):
         datos = self.responder("explicar_recomendacion", "VIV-20261123-0001", pedido=pedido_falso(corregido=False))
         self.assertIn("ninguna regla lo impedía", datos["respuesta"])
 
+    def test_explicacion_de_un_pedido_sin_modelo_dice_arbol(self):
+        datos = self.responder("explicar_recomendacion", "VIV-20261123-0001", pedido=pedido_falso())
+        self.assertIn("Lo calculó el modelo Árbol de decisión.", datos["respuesta"])
+
     def test_explicacion_sin_folio_lo_pide(self):
         datos = self.responder("explicar_recomendacion", "¿por qué me salió protegido?")
         self.assertIn("necesito el folio", datos["respuesta"])
@@ -289,6 +293,11 @@ class PruebasEndpoint(TestCase):
         self.assertEqual(datos["intencion"], "explicar_recomendacion")
         self.assertIn("las reglas del vivero lo descartaron", datos["respuesta"])
         self.assertIn(CASO["resultado_esperado"]["envio"].replace("termico", "térmico"), datos["respuesta"])
+
+    def test_explicacion_nombra_el_modelo_del_pedido(self):
+        folio = self.crear_pedido({**CASO["entrada"], "modelo": "bosque"})["folio"]
+        datos = self.preguntar(f"¿por qué me salió ese envío en el pedido {folio}?").json()
+        self.assertIn("Lo calculó el modelo Random Forest.", datos["respuesta"])
 
     def test_explicacion_con_el_ultimo_folio(self):
         folio = self.crear_pedido(CARACTERISTICAS)["folio"]

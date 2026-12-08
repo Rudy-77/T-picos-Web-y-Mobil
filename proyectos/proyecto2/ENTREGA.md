@@ -6,9 +6,9 @@ Paulo Cesar Perez Martinez, 22121268. Continúa el [Proyecto 1](../proyecto1/ENT
 
 El asistente es un **clasificador de intenciones** que entrené yo: lee el texto del comprador y devuelve una de 8 intenciones. No genera texto libre. La respuesta sale de plantillas fijas que se rellenan con **datos reales del sistema**: el pedido por folio, el catálogo, la descripción y los límites de cada tipo de envío. El flujo es **pregunta → modelo del asistente → datos del sistema**.
 
-**Por qué no inventa el envío.** Elegir un envío necesita las 14 características de la planta y del destino; un mensaje de texto no las trae, y quien decide es el recomendador del Proyecto 1 (árbol de decisión + reglas del negocio: `envios/recomendador.py`, `envios/reglas.py`). Por eso:
+**Por qué no inventa el envío.** Elegir un envío necesita las 14 características de la planta y del destino; un mensaje de texto no las trae, y quien decide es el recomendador del Proyecto 1 (el modelo elegido, árbol por defecto, + reglas del negocio: `envios/recomendador.py`, `envios/reglas.py`). Por eso:
 - Con la intención `recomendar_envio`, el asistente **no nombra ningún envío**: explica que lo decide el recomendador y devuelve una `accion` que abre el formulario del Proyecto 1 (`POST /api/recomendar/`). La prueba `test_recomendar_envio_no_elige_un_envio` (`backend/envios/tests/test_asistente.py`) comprueba que la respuesta no trae `envio` ni nombra ninguno de los cuatro.
-- Con `explicar_recomendacion`, el asistente **no recalcula**: lee el `resultado` que el Proyecto 1 ya guardó en el pedido (qué prefería el modelo, qué regla lo descartó, el plan). El código del asistente no importa `recomendador.py` ni `servicios.recomendar`.
+- Con `explicar_recomendacion`, el asistente **no recalcula**: lee el `resultado` que el Proyecto 1 ya guardó en el pedido (con qué modelo se calculó, qué prefería, qué regla lo descartó, el plan). El código del asistente no importa `recomendador.py` ni `servicios.recomendar`.
 - Si la confianza del clasificador es menor a **0.40**, responde `no_se` y ofrece lo que sí puede hacer, en lugar de adivinar.
 
 ## 2. Dataset y métricas reales
@@ -55,7 +55,7 @@ Resultados reales de `curl` con el servidor corriendo (`python manage.py runserv
 |---|---|---|
 | hola, buenas tardes | saludo (0.996) | ¡Hola! Soy el asistente del vivero. Puedo rastrear tu pedido con su folio, explicarte por qué te salió un envío, buscar productos del catálogo y contarte cómo son los tipos de envío. |
 | ¿cómo va mi pedido viv-20261123-0001? | rastreo_folio (0.998) | Encontré el pedido VIV-20261123-0001, registrado el 2026-11-23. Va en envío térmico: caja de unicel con gel térmico, 3 día(s) estimados, costo estimado 442.00 MXN. El sistema guarda el pedido, pero no tiene seguimiento de paquetería. |
-| ¿por qué me salió ese envío en el pedido VIV-20261123-0001? | explicar_recomendacion (0.98) | Tu pedido VIV-20261123-0001 salió en envío térmico. El modelo prefería humedad, pero las reglas del vivero lo descartaron porque la planta mide 150.0 cm y el empaque admite hasta 120 cm. Por eso se pasó al siguiente envío posible; el modelo le daba una confianza de 1%. Riego: Regar 24 h antes de empacar; al llegar, rociar las hojas y regar si el sustrato está seco. |
+| ¿por qué me salió ese envío en el pedido VIV-20261123-0001? | explicar_recomendacion (0.98) | Tu pedido VIV-20261123-0001 salió en envío térmico. El modelo prefería humedad, pero las reglas del vivero lo descartaron porque la planta mide 150.0 cm y el empaque admite hasta 120 cm. Por eso se pasó al siguiente envío posible; el modelo le daba una confianza de 1%. Lo calculó el modelo Árbol de decisión. Riego: Regar 24 h antes de empacar; al llegar, rociar las hojas y regar si el sustrato está seco. |
 | ¿tienen helechos? | buscar_producto (0.964) | Encontré 1 producto(s) del catálogo. (`productos`: Helecho de Boston) |
 | ¿que plantas hay en el vivero? | buscar_producto (0.993) | Tenemos 14 plantas en el catálogo: Aguacate Hass injertado, Aloe vera, Calathea orbifolia, Charola de lechuga romana, Charola de plántulas de jitomate, Echeveria elegans, Ficus lyrata (1.5 m), Haworthia cebra, Helecho de Boston, Lavanda, Limonero enano, Monstera deliciosa, Pothos dorado, Rosal miniatura a raíz desnuda. Te muestro 5 aquí; el resto está en el catálogo. |
 | ¿qué hay en el vivero? | buscar_producto (0.934) | Tenemos 20 productos en el catálogo: 14 plantas, 2 macetas, 2 sustratos, 2 fertilizantes. Pregúntame por una categoría o por un nombre. Te muestro 5 aquí; el resto está en el catálogo. |
@@ -66,7 +66,7 @@ Resultados reales de `curl` con el servidor corriendo (`python manage.py runserv
 
 Errores: mensaje vacío → 400 `{"error": "falta el mensaje", "campos": ["mensaje"]}`; `GET /api/asistente/` → 405 `{"error": "método no permitido; usa POST"}`.
 
-Pruebas automáticas: `python manage.py test` → 68 pruebas (28 del Proyecto 1 + 40 del asistente); `flutter test` → 15 (8 + 7 del chat); `flutter analyze` sin problemas.
+Pruebas automáticas: `python manage.py test` → 82 pruebas (40 del Proyecto 1 + 42 del asistente); `flutter test` → 22 (15 + 7 del chat); `flutter analyze` sin problemas.
 
 ## 5. Capturas del chat
 
@@ -82,6 +82,17 @@ Tomadas en Chrome con la app web contra el backend de esta carpeta (en `capturas
 | Extra: catálogo general | `capturas/chat_08_catalogo_general.jpg` | ¿qué plantas hay en el vivero? (lista las 14 plantas por nombre y muestra 5 tarjetas) |
 | Extra: remite al recomendador | `capturas/chat_06_recomendar_envio_remite.jpg` | ¿qué envío me recomiendas para mandar un cactus? (botón al formulario, sin elegir envío) |
 | Extra: error de red | `capturas/chat_07_error_de_red.jpg` | con el servidor detenido: mensaje y botón «Reintentar» |
+| Explicación con el modelo usado | `capturas/chat_09_explica_con_modelo.jpg` | ¿por qué me salió ese envío? (pedido calculado con Random Forest) |
+
+Las capturas `chat_01` a `chat_08` son anteriores al selector de modelo; por eso la explicación de `chat_03` todavía no nombra el modelo.
+
+Selector de modelo en el formulario de envío (ficus, distancia 320, 3 días, otoño):
+
+| Captura | Archivo |
+|---|---|
+| Árbol preseleccionado | `capturas/envio_01_selector_arbol.jpg` |
+| Random Forest elegido | `capturas/envio_02_selector_bosque.jpg` |
+| Recomendación del Random Forest: Protegido 37.7 %, Humedad 58.8 % bloqueada | `capturas/envio_03_recomendacion_bosque.jpg` |
 
 Para repetirlas: levanta el backend (`python manage.py runserver`), abre la app (`flutter run -d chrome`), registra un pedido (catálogo → *Ficus lyrata (1.5 m)* → «Calcular envío» → distancia 320, días en tránsito 3 → «Recomendar envío» → «Registrar pedido») y entra al chat con el ícono de burbuja de la barra del catálogo.
 
@@ -95,6 +106,18 @@ Observación de uso en web: después de enviar con Enter, el campo de texto pier
 | Código actualizado, Flutter | `app_flutter/lib/pantallas/chat.dart`, `lib/modelos/`, `lib/servicios/api_vivero.dart` |
 | Dataset y script de entrenamiento | `ml/datos/asistente_intenciones.csv`, `ml/entrenar_asistente.py` |
 | Artefacto del modelo | `backend/envios/modelo/modelo_asistente.joblib`; se regenera con `python ml/entrenar_asistente.py` |
-| Capturas | `capturas/chat_01` a `chat_08` (sección 5) |
+| Capturas | `capturas/chat_01` a `chat_09` y `envio_01` a `envio_03` (sección 5) |
 | Nota breve | sección 1 de este archivo |
 | Análisis de patrones | [ANALISIS_PATRONES.md](ANALISIS_PATRONES.md) |
+
+## 7. Los tres modelos del recomendador (traído del Proyecto 1)
+
+El recomendador ofrece árbol de decisión (predeterminado), Random Forest y red neuronal (MLP), elegibles desde la app. Son los mismos `.joblib` del Proyecto 1 (idénticos byte a byte) y las reglas del negocio corrigen igual a los tres. Salida completa en [ml/resultados_comparacion.txt](ml/resultados_comparacion.txt) (`python ml/comparar_modelos.py`); la lectura detallada y las mediciones de arquitectura están en la [entrega del Proyecto 1](../proyecto1/ENTREGA.md).
+
+| Modelo | Exactitud (prueba) | Exactitud (validación cruzada) | Recall `termico` (validación cruzada) |
+|---|---|---|---|
+| Árbol | 0.918 | 0.906 ± 0.006 | 0.726 ± 0.060 |
+| Random Forest | 0.929 | 0.920 ± 0.007 | 0.699 ± 0.020 |
+| Red MLP | 0.908 | 0.904 ± 0.009 | 0.711 ± 0.034 |
+
+El bosque tiene una ventaja pequeña y consistente en exactitud, la red no se distingue del árbol y en `termico` no hay ganador. El árbol sigue como predeterminado porque se puede explicar regla por regla. El dataset es sintético, así que estas cifras miden qué tan bien se aprende su criterio.

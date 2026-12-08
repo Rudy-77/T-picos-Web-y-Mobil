@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import Client, TestCase
 
 from envios.models import Pedido, Producto
 from envios.repositorios import PedidoRepositorio
@@ -135,6 +135,15 @@ class PruebasApi(TestCase):
         for metodo, url in [("get", "/api/recomendar/"), ("get", "/api/pedidos/"), ("post", "/api/productos/")]:
             respuesta = getattr(self.client, metodo)(url)
             self.assertEqual(respuesta.status_code, 405, url)
+            self.assertIn("error", respuesta.json())
+
+    def test_405_y_404_en_json_aun_con_csrf_activo(self):
+        # El cliente normal de pruebas no revisa CSRF; el servidor real sí.
+        cliente = Client(enforce_csrf_checks=True)
+        for url, esperado in [("/api/productos/", 405), ("/api/productos/1/", 405), ("/api/modelos/", 405),
+                              ("/api/pedidos/VIV-20000101-0001/", 405), ("/api/no-existe/", 404)]:
+            respuesta = cliente.post(url)
+            self.assertEqual(respuesta.status_code, esperado, url)
             self.assertIn("error", respuesta.json())
 
     def test_cors_para_flutter_web(self):

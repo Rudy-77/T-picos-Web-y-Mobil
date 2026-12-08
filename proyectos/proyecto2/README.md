@@ -12,12 +12,12 @@ El sistema recomienda **cómo enviar un pedido de plantas** y sugiere **cómo re
 | `humedad` | empaque que retiene humedad (raíz desnuda, helechos, tropicales) |
 | `termico` | caja aislada con gel, para destinos muy fríos o muy calientes |
 
-El **Proyecto 2** (esta carpeta) continúa el Proyecto 1 y agrega un **asistente** que entiende preguntas del comprador (ver la sección 5); el recomendador del Proyecto 1 no cambia.
+El **Proyecto 2** (esta carpeta) continúa el Proyecto 1 y agrega un **asistente** que entiende preguntas del comprador (ver la sección 5); el recomendador es el mismo del Proyecto 1, con sus tres modelos.
 
-Un **árbol de decisión** (`.joblib`) propone el envío y unas **reglas del negocio** lo corrigen si propone algo que el vivero no puede ofrecer. Todo corre en un monolito **Django + SQLite**; la app **Flutter** solo consume JSON.
+Un modelo de scikit-learn (`.joblib`) propone el envío y unas **reglas del negocio** lo corrigen si propone algo que el vivero no puede ofrecer. Desde la app se elige entre tres modelos: **árbol de decisión** (el predeterminado), **Random Forest** y **red neuronal (MLP)**. Las reglas corrigen igual a los tres. Todo corre en un monolito **Django + SQLite**; la app **Flutter** solo consume JSON.
 
 Más documentación:
-- [ENTREGA.md](ENTREGA.md): nota del enfoque del asistente, métricas del modelo, pruebas reales del endpoint y capturas del chat.
+- [ENTREGA.md](ENTREGA.md): nota del enfoque del asistente, métricas, comparación de los tres modelos, pruebas reales del endpoint y capturas.
 - [ANALISIS_PATRONES.md](ANALISIS_PATRONES.md): patrones de diseño en el backend y en la app.
 
 ## Estructura
@@ -27,7 +27,9 @@ proyecto2/
   requirements.txt          dependencias de Python (versiones del curso)
   ml/
     generar_dataset.py      dataset SINTÉTICO y reproducible (semilla 22121268)
-    entrenar_modelo.py      entrena el árbol y guarda el .joblib en el backend
+    entrenar_modelo.py      entrena el árbol, el bosque o la red (--modelo) y guarda el .joblib en el backend
+    comparar_modelos.py     compara los tres modelos y escribe resultados_comparacion.txt
+    resultados_comparacion.txt  salida de la última comparación
     entrenar_asistente.py   entrena el clasificador de intenciones del asistente
     probar_asistente.py     prueba el modelo del asistente con frases nuevas
     datos/asistente_intenciones.csv  1 016 frases (texto, intencion, nota)
@@ -40,15 +42,15 @@ proyecto2/
     envios/
       reglas.py             LIMITES y es_posible: lo que el modelo no puede saltarse
       tipos_envio.py        una estrategia por envío con planear() (empaque, costo, riego)
-      recomendador.py       adapta el modelo de scikit-learn a una Sugerencia
+      recomendador.py       registro de los tres modelos (MODELOS) y adaptador a una Sugerencia
       servicios.py          valida, recomienda y registra pedidos (facade)
       repositorios.py       consultas y folio (VIV-AAAAMMDD-0001)
       models.py, views.py, urls.py, admin.py
-      modelo/modelo_vivero.joblib     árbol de envíos
+      modelo/               modelo_vivero.joblib (árbol), modelo_bosque.joblib, modelo_red.joblib
       modelo/modelo_asistente.joblib  clasificador de intenciones
       asistente/            texto.py (folios), clasificador.py (Adapter), asistente.py (respuestas)
       management/commands/cargar_datos_prueba.py
-      tests/                pruebas de reglas, recomendador, endpoints y asistente
+      tests/                pruebas de reglas, recomendador, los tres modelos, endpoints y asistente
   app_flutter/              app Flutter (paquete vivero_app)
 ```
 
@@ -91,6 +93,26 @@ python ml/entrenar_modelo.py
 
 El primero escribe `ml/datos/envios_vivero.csv` y el segundo imprime la exactitud, el reporte por clase y la matriz de confusión, y guarda `backend/envios/modelo/modelo_vivero.joblib`. Las rutas son relativas a cada script, así que se pueden ejecutar desde cualquier carpeta. Con la misma semilla se obtiene el mismo CSV y el mismo modelo.
 
+`entrenar_modelo.py` entrena el árbol si no se indica otro modelo. Para los otros dos:
+
+```bash
+python ml/entrenar_modelo.py --modelo bosque
+```
+
+```bash
+python ml/entrenar_modelo.py --modelo red
+```
+
+Los tres usan la misma partición 80/20 estratificada (`random_state=42`). La red escala las columnas numéricas con `StandardScaler`. El bosque se guarda comprimido (4.49 MB).
+
+**Comparar los tres modelos** (tarda unos 12 s):
+
+```bash
+python ml/comparar_modelos.py
+```
+
+Imprime y guarda `ml/resultados_comparacion.txt`: exactitud, F1 macro, recall de `termico`, validación cruzada de 5 pliegues, tiempos, tamaño y cuántas veces cada modelo propone un envío que las reglas prohíben. Los tiempos cambian de una máquina a otra; las demás cifras no. La lectura de los resultados está en [ENTREGA.md](ENTREGA.md).
+
 ## 3. Backend Django
 
 Desde `proyectos/proyecto2/backend/` (con el entorno activado):
@@ -109,11 +131,13 @@ python manage.py runserver 127.0.0.1:8000
 
 `db.sqlite3` ya viene con las tablas y los 20 productos de prueba; `cargar_datos_prueba` se puede ejecutar varias veces sin duplicar. Para empezar de cero, borra `db.sqlite3` y repite los dos primeros comandos.
 
-Pruebas automáticas (68: las 28 del Proyecto 1 más 40 del asistente: folios, clasificador, respuestas por intención y endpoint):
+Pruebas automáticas (82: las 40 del Proyecto 1 más 42 del asistente: folios, clasificador, respuestas por intención y endpoint):
 
 ```bash
 python manage.py test
 ```
+
+Para probar sin tocar `db.sqlite3` (que está en el repositorio), el servidor puede usar una copia: `DJANGO_DB_PATH=/tmp/copia.sqlite3 python manage.py runserver 127.0.0.1:8000`.
 
 ### Endpoints
 
@@ -121,8 +145,9 @@ python manage.py test
 |---|---|
 | `GET /api/productos/?q=&categoria=` | listado del catálogo con búsqueda (`q`) y filtro por categoría |
 | `GET /api/productos/<id>/` | detalle de un producto |
-| `POST /api/recomendar/` | recibe las 14 características y devuelve la recomendación, sin registrar nada |
-| `POST /api/pedidos/` | recalcula la recomendación en el servidor, registra el pedido y devuelve el folio (HTTP 201) |
+| `GET /api/modelos/` | modelos disponibles (`id`, `nombre`, `descripcion`, `listo`) y el predeterminado |
+| `POST /api/recomendar/` | recibe las 14 características y un `modelo` opcional; devuelve la recomendación sin registrar nada |
+| `POST /api/pedidos/` | recalcula en el servidor con el `modelo` elegido, registra el pedido y devuelve el folio (HTTP 201) |
 | `GET /api/pedidos/<folio>/` | consulta un pedido por folio |
 | `POST /api/asistente/` | el asistente del comprador (sección 5) |
 
@@ -140,12 +165,24 @@ Cuerpo de `POST /api/recomendar/` (y de `/api/pedidos/`, que además acepta `pro
 
 Valores aceptados: `tipo_planta` ∈ {suculenta, interior_tropical, exterior, frutal, hortaliza, helecho}; `epoca` ∈ {primavera, verano, otono, invierno}; `prioridad` ∈ {normal, express}; `zona_destino` ∈ {urbana, periferia, rural}. `fragil` y `raiz_desnuda` aceptan 0/1 o `true`/`false`. También se validan rangos razonables (por ejemplo, `peso_kg` entre 0.01 y 1 000, `distancia_km` entre 0.1 y 5 000, `dias_en_transito` entero de 1 a 30, temperatura de −30 a 55 °C; `diametro_maceta_cm` puede ser 0 si la planta va sin maceta). Si falta un campo o un valor no es válido, la respuesta es 400 con `error` y `campos`. Las rutas inexistentes (404) y los métodos no permitidos (405) también responden en JSON.
 
-La respuesta trae `envio`, `confianza`, `preferido_por_modelo`, `corregido_por_reglas`, `sin_opcion_valida`, `motivo`, `ranking` (con `posible` por envío), `descartados` (con el motivo de cada regla) y `plan` (`empaque`, `dias`, `costo_estimado_mxn`, `indicacion`, `riego_sugerido`).
+**Campo opcional `modelo`:** `arbol` (por defecto), `bosque` o `red`. Sin él se usa el árbol y todas las llaves de la respuesta son las de antes, más `modelo` y `modelo_nombre`. Con un valor desconocido la respuesta es 400 con la lista `modelos`. Si falta el `.joblib` del modelo elegido, la respuesta es 503 en JSON y el resto de la API sigue funcionando. El pedido guarda con qué modelo se calculó (dentro de `resultado`) y `GET /api/pedidos/<folio>/` lo devuelve. El servidor siempre recalcula: no usa ningún resultado que mande el cliente.
+
+La respuesta trae `envio`, `confianza`, `preferido_por_modelo`, `corregido_por_reglas`, `sin_opcion_valida`, `motivo`, `ranking` (con `posible` por envío), `descartados` (con el motivo de cada regla), `plan` (`empaque`, `dias`, `costo_estimado_mxn`, `indicacion`, `riego_sugerido`), `modelo` y `modelo_nombre`.
 
 Prueba rápida con `curl` (el caso de corrección):
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/api/recomendar/ -H 'Content-Type: application/json' -d '{"distancia_km":320,"peso_kg":8.5,"altura_cm":150,"diametro_maceta_cm":30,"cantidad_plantas":1,"valor_declarado_mxn":950,"temperatura_destino_c":22,"dias_en_transito":3,"fragil":0,"raiz_desnuda":0,"tipo_planta":"interior_tropical","epoca":"primavera","prioridad":"normal","zona_destino":"periferia"}'
+```
+
+El mismo caso con el Random Forest, y la lista de modelos:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/recomendar/ -H 'Content-Type: application/json' -d '{"distancia_km":320,"peso_kg":8.5,"altura_cm":150,"diametro_maceta_cm":30,"cantidad_plantas":1,"valor_declarado_mxn":950,"temperatura_destino_c":22,"dias_en_transito":3,"fragil":0,"raiz_desnuda":0,"tipo_planta":"interior_tropical","epoca":"primavera","prioridad":"normal","zona_destino":"periferia","modelo":"bosque"}'
+```
+
+```bash
+curl -s http://127.0.0.1:8000/api/modelos/
 ```
 
 **CORS:** Flutter web corre en otro origen. `vivero_api/cors.py` agrega los encabezados CORS solo en `/api/` y solo para `http://localhost:*` y `http://127.0.0.1:*`. Para permitir otro origen, define `CORS_ORIGENES_EXTRA` (separados por comas) antes de arrancar el servidor.
@@ -172,7 +209,7 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 
 La app se probó en Chrome (Flutter web).
 
-Análisis y pruebas de la app (15 pruebas: 8 del Proyecto 1 y 7 del chat):
+Análisis y pruebas de la app (22 pruebas de widget con `MockClient`: 15 del Proyecto 1 y 7 del chat):
 
 ```bash
 flutter analyze
@@ -182,11 +219,19 @@ flutter analyze
 flutter test
 ```
 
-Pantallas: catálogo con búsqueda y botones para filtrar por categoría (plantas, macetas, sustratos, fertilizantes) → detalle → formulario (precargado con los datos de la planta) → recomendación (confianza, aviso de corrección, ranking, descartados y plan con riego) → confirmación con folio. Desde el catálogo también se abre la consulta por folio y un formulario vacío ("Nuevo envío").
+Pantallas: catálogo con búsqueda y botones para filtrar por categoría (plantas, macetas, sustratos, fertilizantes) → detalle → formulario (precargado con los datos de la planta, con el selector de modelo) → recomendación (confianza, aviso de corrección, ranking, descartados y plan con riego) → confirmación con folio. Desde el catálogo también se abre la consulta por folio y un formulario vacío ("Nuevo envío").
+
+**Elegir el modelo.** Al final del formulario de envío, la sección «Modelo de IA» muestra tres botones (Árbol, Bosque, Red) con el árbol preseleccionado; debajo aparecen el nombre completo y la descripción del modelo elegido.
+
+- La lista viene de `GET /api/modelos/`.
+- Un modelo cuyo archivo falta en el servidor aparece deshabilitado.
+- Si la lista no se puede cargar, la app lo avisa y sigue con el árbol.
+
+La recomendación, la confirmación y la consulta por folio muestran qué modelo se usó.
 
 ## 5. Asistente del comprador
 
-Un **clasificador de intenciones** que entrené yo (TF-IDF de palabras y de caracteres + regresión logística) lee lo que escribe el comprador y decide qué quiere. Con esa intención, el servidor consulta datos reales (pedido por folio, catálogo) o remite al recomendador. **El asistente no elige envíos**: el envío lo sigue decidiendo `POST /api/recomendar/` (árbol + reglas). Detalle del enfoque en [ENTREGA.md](ENTREGA.md) y de los patrones en [ANALISIS_PATRONES.md](ANALISIS_PATRONES.md).
+Un **clasificador de intenciones** que entrené yo (TF-IDF de palabras y de caracteres + regresión logística) lee lo que escribe el comprador y decide qué quiere. Con esa intención, el servidor consulta datos reales (pedido por folio, catálogo) o remite al recomendador. **El asistente no elige envíos**: el envío lo sigue decidiendo `POST /api/recomendar/` (el modelo elegido + reglas). Detalle del enfoque en [ENTREGA.md](ENTREGA.md) y de los patrones en [ANALISIS_PATRONES.md](ANALISIS_PATRONES.md).
 
 | Intención | Qué hace el asistente |
 |---|---|
@@ -246,6 +291,8 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 
 - El dataset es sintético: el modelo aprende el criterio con el que se generó, no datos reales de un vivero.
 - El árbol tiene hojas casi puras; cuando las reglas descartan la clase preferida, la alternativa suele tener confianza baja (1 a 3 %). Se muestra tal cual, sin maquillarla.
+- El Random Forest pesa 4.49 MB y tarda unas 5 veces más por predicción que el árbol (3.5 ms contra 0.7 ms en el equipo donde se midió). Con estos tamaños sigue siendo poco.
+- Los pedidos registrados antes del selector no guardaban el modelo, y la app los muestra como árbol porque era el único. La base entregada no tiene pedidos.
 - El folio se ordena como texto: funciona hasta 9 999 pedidos por día.
 - Si se pierde la respuesta de un `POST /api/pedidos/` y el usuario pulsa "Reintentar", podría registrarse un pedido duplicado (no hay llave de idempotencia).
 - Las fuentes (Barlow Condensed y Barlow, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.

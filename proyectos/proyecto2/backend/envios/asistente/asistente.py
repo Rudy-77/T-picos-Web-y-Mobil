@@ -161,6 +161,8 @@ def texto_explicacion(pedido):
     else:
         partes = [f"Tu pedido {pedido['folio']} salió en envío {envio}, con confianza de {resultado['confianza']:.0%}. "
                   "Es lo que prefería el modelo y ninguna regla lo impedía."]
+    # Los pedidos anteriores al selector no guardan el modelo y se calcularon con el árbol.
+    partes.append(f"Lo calculó el modelo {resultado.get('modelo_nombre') or 'Árbol de decisión'}.")
     otros = [f"{nombre_envio(d['envio'])}: {d['motivo']}" for d in resultado["descartados"]
              if d["envio"] != resultado["preferido_por_modelo"] or not resultado["corregido_por_reglas"]]
     if otros:

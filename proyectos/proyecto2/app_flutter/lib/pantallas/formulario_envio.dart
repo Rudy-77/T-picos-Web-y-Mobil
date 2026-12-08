@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../modelos/caracteristicas.dart';
+import '../modelos/modelo_ia.dart';
 import '../modelos/producto.dart';
 import '../servicios/api_vivero.dart';
 import '../widgets/estilo.dart';
+import '../widgets/selector_modelo.dart';
 import 'resultado.dart';
 
 // Solo valido lo básico; los rangos y las reglas los valida el servidor.
@@ -30,6 +32,10 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
     text: _c.raizDesnuda ? '0' : _formatear(_c.diametroMacetaCm),
   );
   String _diametroAnterior = '';
+  String _modelo = modeloPredeterminado;
+  // Con ignore(), un fallo antes de que el selector sea visible no queda sin atrapar;
+  // el FutureBuilder lo recibe igual y muestra el aviso.
+  late final Future<List<ModeloIA>> _modelos = widget.api.listarModelos()..ignore();
 
   @override
   void dispose() {
@@ -56,8 +62,12 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
     _formulario.currentState!.save();
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            PantallaResultado(api: widget.api, caracteristicas: _c, producto: widget.producto),
+        builder: (_) => PantallaResultado(
+          api: widget.api,
+          caracteristicas: _c,
+          producto: widget.producto,
+          modelo: _modelo,
+        ),
       ),
     );
   }
@@ -110,6 +120,8 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
               _opciones('Época del año', epocas, _c.epoca, (v) => _c.epoca = v),
               _opciones('Zona de destino', zonasDestino, _c.zonaDestino, (v) => _c.zonaDestino = v),
               _opciones('Prioridad', prioridades, _c.prioridad, (v) => _c.prioridad = v),
+              _seccion('Modelo de IA'),
+              _selectorModelo(),
               const SizedBox(height: 20),
               Presionable(
                 child: FilledButton.icon(
@@ -126,6 +138,25 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
   }
 
   Widget _seccion(String titulo) => TituloSeccion(titulo);
+
+  // Si la lista no llega, se sigue con el árbol y se avisa; no se bloquea el formulario.
+  Widget _selectorModelo() => FutureBuilder<List<ModeloIA>>(
+    future: _modelos,
+    builder: (context, estado) {
+      if (estado.connectionState != ConnectionState.done) {
+        return const LinearProgressIndicator();
+      }
+      final fallo = estado.hasError || estado.data!.isEmpty;
+      return SelectorModelo(
+        modelos: fallo ? const [modeloDeRespaldo] : estado.data!,
+        seleccionado: _modelo,
+        alCambiar: (clave) => setState(() => _modelo = clave),
+        aviso: fallo
+            ? 'No se pudo cargar la lista de modelos; se usará el $nombreModeloPredeterminado.'
+            : null,
+      );
+    },
+  );
 
   Widget _numero(
     String etiqueta,

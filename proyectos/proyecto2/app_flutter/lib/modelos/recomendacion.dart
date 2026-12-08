@@ -1,3 +1,5 @@
+import 'modelo_ia.dart';
+
 const nombresEnvio = {
   'estandar': 'Estándar',
   'protegido': 'Protegido',
@@ -65,6 +67,8 @@ class Recomendacion {
   final List<OpcionRanking> ranking;
   final List<Descarte> descartados;
   final PlanEnvio plan;
+  final String modelo;
+  final String modeloNombre;
 
   const Recomendacion({
     required this.envio,
@@ -76,6 +80,8 @@ class Recomendacion {
     required this.ranking,
     required this.descartados,
     required this.plan,
+    this.modelo = modeloPredeterminado,
+    this.modeloNombre = nombreModeloPredeterminado,
   });
 
   factory Recomendacion.fromJson(Map<String, dynamic> json) => Recomendacion(
@@ -92,5 +98,8 @@ class Recomendacion {
         .map((d) => Descarte.fromJson(d as Map<String, dynamic>))
         .toList(),
     plan: PlanEnvio.fromJson(json['plan'] as Map<String, dynamic>),
+    // Los pedidos registrados antes del selector no traen el modelo: eran del árbol.
+    modelo: json['modelo'] as String? ?? modeloPredeterminado,
+    modeloNombre: json['modelo_nombre'] as String? ?? nombreModeloPredeterminado,
   );
 }

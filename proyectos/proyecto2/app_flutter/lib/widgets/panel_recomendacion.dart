@@ -29,6 +29,7 @@ class PanelRecomendacion extends StatelessWidget {
                 Text(nombreEnvio(r.envio), style: tema.textTheme.headlineMedium),
                 const SizedBox(height: 4),
                 Text('Confianza del modelo: $porcentaje %'),
+                Text('Modelo: ${r.modeloNombre}'),
                 const SizedBox(height: 8),
                 Text(r.motivo),
               ],

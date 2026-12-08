@@ -1,0 +1,52 @@
+Comparación de modelos · Proyecto 2 (Vivero)
+Python 3.14.8, scikit-learn 1.9.1, macOS-26.5-arm64-arm-64bit-Mach-O
+Filas: 9000 (entrenamiento 7200, prueba 1800; 80/20 estratificado, random_state=42)
+Validación cruzada: StratifiedKFold(5, shuffle=True, random_state=42) sobre las 9 000 filas
+
+Distribución de clases:
+  protegido   3097  (34.4%)
+  estandar    2536  (28.2%)
+  humedad     2501  (27.8%)
+  termico      866  (9.6%)
+Etiquetas del dataset que reglas.py prohíbe: 934 de 9000
+
+Conjunto de prueba (1 800 filas):
+  modelo   exactitud  F1 macro  recall termico
+  arbol        0.918     0.895           0.746
+  bosque       0.929     0.903           0.694
+  red          0.908     0.880           0.688
+
+Validación cruzada de 5 pliegues (media ± desviación estándar):
+  modelo           exactitud          F1 macro    recall termico
+  arbol        0.906 ± 0.006     0.882 ± 0.011     0.726 ± 0.060
+  bosque       0.920 ± 0.007     0.897 ± 0.007     0.699 ± 0.020
+  red          0.904 ± 0.009     0.879 ± 0.011     0.711 ± 0.034
+  Exactitud por pliegue:
+    arbol    0.917  0.907  0.904  0.907  0.897
+    bosque   0.931  0.921  0.915  0.922  0.911
+    red      0.921  0.896  0.902  0.898  0.902
+  Exactitud: diferencia contra el árbol en los mismos pliegues (media ± desviación):
+    bosque   +0.013 ± 0.001  (mejor que el árbol en 5 de 5 pliegues)
+    red      -0.003 ± 0.006  (mejor que el árbol en 2 de 5 pliegues)
+  Recall termico por pliegue:
+    arbol    0.740  0.740  0.775  0.769  0.609
+    bosque   0.699  0.705  0.728  0.694  0.667
+    red      0.734  0.723  0.751  0.653  0.695
+  Recall termico: diferencia contra el árbol en los mismos pliegues (media ± desviación):
+    bosque   -0.028 ± 0.045  (mejor que el árbol en 1 de 5 pliegues)
+    red      -0.015 ± 0.064  (mejor que el árbol en 1 de 5 pliegues)
+  (desviación estándar poblacional, numpy std con ddof=0)
+
+Costo y reglas:
+  modelo   entreno (ms)  1 predicción (ms)  .joblib (MB)  prohibidas 9000  prohibidas prueba
+  arbol            23.7               0.69          0.02              931                210
+  bosque          817.0               3.47          4.49              852                186
+  red             320.9               0.84          0.11              854                184
+  entreno: mediana de 3 ajustes con 7 200 filas; predicción: mediana de 200 llamadas a predict_proba con una fila.
+  prohibidas: veces que el envío preferido por el modelo lo descartaría reglas.py (9000 = el .joblib sobre todo el dataset, incluido su entrenamiento).
+  Los tiempos dependen de la máquina y cambian entre ejecuciones; las demás cifras no.
+
+¿El modelo recién entrenado es igual al .joblib del backend? arbol: sí, bosque: sí, red: sí
+
+Nota: el dataset es sintético y sus etiquetas salen de un etiquetador determinista con 5 % de ruido;
+una exactitud alta mide qué tan bien se aprende ese criterio, no la calidad en un vivero real.

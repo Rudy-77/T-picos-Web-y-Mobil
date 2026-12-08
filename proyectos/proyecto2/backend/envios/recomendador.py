@@ -1,4 +1,4 @@
-"""Adapter: traduce las probabilidades de scikit-learn a una Sugerencia."""
+"""Adapter: traduce las probabilidades de scikit-learn (árbol, bosque o red) a una Sugerencia."""
 
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
@@ -10,7 +10,31 @@ import pandas as pd
 
 from .reglas import ENVIO_RESPALDO, ENVIOS, motivo_descarte
 
-RUTA_MODELO = Path(__file__).resolve().parent / "modelo" / "modelo_vivero.joblib"
+CARPETA_MODELOS = Path(__file__).resolve().parent / "modelo"
+
+MODELO_PREDETERMINADO = "arbol"
+
+# Registro de modelos; los .joblib se generan con ml/entrenar_modelo.py --modelo <clave>.
+MODELOS = {
+    "arbol": {
+        "archivo": "modelo_vivero.joblib",
+        "nombre": "Árbol de decisión",
+        "descripcion": "Un solo árbol de reglas sí/no; el más fácil de explicar.",
+        "etiqueta_motivo": "árbol de decisión",
+    },
+    "bosque": {
+        "archivo": "modelo_bosque.joblib",
+        "nombre": "Random Forest",
+        "descripcion": "200 árboles que votan; más estable, pero más pesado.",
+        "etiqueta_motivo": "random forest",
+    },
+    "red": {
+        "archivo": "modelo_red.joblib",
+        "nombre": "Red neuronal (MLP)",
+        "descripcion": "Red de dos capas ocultas; aprende combinaciones de las entradas.",
+        "etiqueta_motivo": "red neuronal (MLP)",
+    },
+}
 
 # Mantengo estas columnas iguales a las de ml/entrenar_modelo.py.
 CAMPOS_NUMERICOS = [
@@ -20,6 +44,16 @@ CAMPOS_NUMERICOS = [
 ]
 CAMPOS_TEXTO = ["tipo_planta", "epoca", "prioridad", "zona_destino"]
 CAMPOS = CAMPOS_NUMERICOS + CAMPOS_TEXTO
+
+
+class ModeloNoDisponible(Exception):
+    def __init__(self, clave):
+        archivo = MODELOS[clave]["archivo"]
+        super().__init__(f"el modelo {clave} no está disponible en el servidor (falta {archivo})")
+        self.clave = clave
+
+    def a_dict(self):
+        return {"error": str(self), "modelo": self.clave}
 
 
 @dataclass(frozen=True)
@@ -32,6 +66,8 @@ class Sugerencia:
     ranking: list = field(default_factory=list)
     descartados: list = field(default_factory=list)
     sin_opcion_valida: bool = False
+    modelo: str = MODELO_PREDETERMINADO
+    modelo_nombre: str = ""
 
     def a_dict(self):
         return asdict(self)
@@ -43,8 +79,14 @@ class RecomendadorIA(ABC):
         pass
 
 
-class RecomendadorArbol(RecomendadorIA):
-    def __init__(self, ruta=RUTA_MODELO):
+class RecomendadorSklearn(RecomendadorIA):
+    def __init__(self, clave=MODELO_PREDETERMINADO):
+        ruta = CARPETA_MODELOS / MODELOS[clave]["archivo"]
+        if not ruta.exists():
+            raise ModeloNoDisponible(clave)
+        self.clave = clave
+        self.nombre = MODELOS[clave]["nombre"]
+        self._etiqueta = MODELOS[clave]["etiqueta_motivo"]
         self._modelo = joblib.load(ruta)
 
     def sugerir(self, paquete):
@@ -60,11 +102,12 @@ class RecomendadorArbol(RecomendadorIA):
             for envio, p in ordenado
         ]
         descartados = [{"envio": e, "motivo": m} for e, m in motivos.items() if m is not None]
+        modelo_usado = {"modelo": self.clave, "modelo_nombre": self.nombre}
 
         for opcion in ranking:
             if opcion["posible"]:
                 envio = opcion["envio"]
-                motivo = f"árbol de decisión, confianza {opcion['probabilidad']:.0%}"
+                motivo = f"{self._etiqueta}, confianza {opcion['probabilidad']:.0%}"
                 if envio != preferido:
                     motivo += f"; se descartó {preferido} porque {motivos[preferido]}"
                 return Sugerencia(
@@ -75,6 +118,7 @@ class RecomendadorArbol(RecomendadorIA):
                     motivo=motivo,
                     ranking=ranking,
                     descartados=descartados,
+                    **modelo_usado,
                 )
 
         # Con confianza 0 aviso que no fue decisión del modelo.
@@ -88,10 +132,30 @@ class RecomendadorArbol(RecomendadorIA):
             ranking=ranking,
             descartados=descartados,
             sin_opcion_valida=True,
+            **modelo_usado,
         )
 
 
-@lru_cache(maxsize=1)
-def obtener_recomendador() -> RecomendadorIA:
-    # Cargo el .joblib una sola vez por proceso.
-    return RecomendadorArbol()
+def modelos_disponibles():
+    return [
+        {
+            "id": clave,
+            "nombre": info["nombre"],
+            "descripcion": info["descripcion"],
+            "listo": (CARPETA_MODELOS / info["archivo"]).exists(),
+        }
+        for clave, info in MODELOS.items()
+    ]
+
+
+# Cargo cada .joblib la primera vez que se pide y una sola vez por proceso.
+# Si falta el archivo, la excepción no queda en caché y lo reintento en la siguiente petición.
+@lru_cache(maxsize=len(MODELOS))
+def _cargar(clave):
+    return RecomendadorSklearn(clave)
+
+
+def obtener_recomendador(clave=MODELO_PREDETERMINADO) -> RecomendadorIA:
+    if clave not in MODELOS:
+        raise ValueError(f"modelo desconocido: {clave}")
+    return _cargar(clave)

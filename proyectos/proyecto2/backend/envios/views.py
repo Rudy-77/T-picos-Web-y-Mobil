@@ -40,6 +40,9 @@ def leer_json(request):
         raise servicios.ErrorDeEntrada("el cuerpo debe ser JSON válido")
 
 
+# Las vistas GET también van con csrf_exempt: no cambian nada y así un POST
+# equivocado recibe el 405 en JSON de solo_metodo, no el 403 en HTML de CSRF.
+@csrf_exempt
 @solo_metodo("GET")
 def productos(request):
     texto = request.GET.get("q", "").strip()
@@ -50,6 +53,7 @@ def productos(request):
     return responder({"total": len(encontrados), "productos": encontrados})
 
 
+@csrf_exempt
 @solo_metodo("GET")
 def producto_detalle(request, producto_id):
     producto = ProductoRepositorio.obtener(producto_id)
@@ -59,12 +63,20 @@ def producto_detalle(request, producto_id):
 
 
 @csrf_exempt
+@solo_metodo("GET")
+def modelos(request):
+    return responder(servicios.listar_modelos())
+
+
+@csrf_exempt
 @solo_metodo("POST")
 def recomendar(request):
     try:
         entradas, resultado = servicios.recomendar(leer_json(request))
     except servicios.ErrorDeEntrada as error:
         return responder(error.a_dict(), status=400)
+    except servicios.ModeloNoDisponible as error:
+        return responder(error.a_dict(), status=503)
     return responder({"entradas": entradas, "resultado": resultado})
 
 
@@ -75,9 +87,12 @@ def pedidos(request):
         pedido = servicios.registrar_pedido(leer_json(request))
     except servicios.ErrorDeEntrada as error:
         return responder(error.a_dict(), status=400)
+    except servicios.ModeloNoDisponible as error:
+        return responder(error.a_dict(), status=503)
     return responder(pedido, status=201)
 
 
+@csrf_exempt
 @solo_metodo("GET")
 def pedido_por_folio(request, folio):
     pedido = servicios.buscar_pedido(folio.strip().upper())
@@ -116,5 +131,6 @@ def asistente_chat(request):
     ))
 
 
+@csrf_exempt
 def ruta_no_encontrada(request, ruta=""):
     return responder({"error": f"no existe la ruta {request.path}"}, status=404)
