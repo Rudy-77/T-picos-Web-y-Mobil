@@ -106,7 +106,7 @@ Salida completa en [ml/resultados_comparacion.txt](ml/resultados_comparacion.txt
 - **Envíos prohibidos:** el bosque y la red los proponen alrededor de 8 % menos veces. Eso significa menos correcciones, no un resultado final distinto, porque las reglas corrigen igual a los tres.
 - **Límite principal:** el dataset es sintético y sus etiquetas vienen de un etiquetador determinista con 5 % de ruido. Ganar 1.3 puntos significa aprender un poco mejor *ese* criterio, no recomendar mejor en un vivero real.
 
-**Modelo predeterminado: árbol de decisión.** [COMPLETAR: confirma o cambia] Lo que sostienen los números: el bosque tiene la única ventaja consistente (+1.3 puntos), a cambio de un archivo unas 200 veces más grande y predicciones unas 5 veces más lentas. El árbol se puede explicar regla por regla (`export_text`) y es el modelo del caso de corrección documentado arriba. La red no aporta una mejora medible.
+**Modelo predeterminado: árbol de decisión.** Lo mantengo como predeterminado; el bosque y la red quedan disponibles en el selector de la app. Lo que sostienen los números: el bosque tiene la única ventaja consistente (+1.3 puntos), a cambio de un archivo unas 200 veces más grande y predicciones unas 5 veces más lentas. El árbol se puede explicar regla por regla (`export_text`) y es el modelo del caso de corrección documentado arriba. La red no aporta una mejora medible.
 
 ## 5. Arquitectura: monolito o microservicios
 
@@ -123,7 +123,7 @@ Salida completa en [ml/resultados_comparacion.txt](ml/resultados_comparacion.txt
 - La carga incluye importar scikit-learn por primera vez. La memoria es la del proceso completo, que ya ocupa 113 MB con Django y pandas antes de cargar un modelo.
 - Si falta el archivo de un modelo (probado sin `modelo_red.joblib`): el catálogo y los otros dos modelos siguen respondiendo 200, y ese modelo responde 503 en JSON sin registrar ningún pedido.
 
-**Por qué monolito.** Una recomendación tarda milisegundos dentro del proceso y el modelo más grande pesa 4.49 MB. Separar el recomendador en otro servicio agregaría una llamada de red, otro proceso y otro despliegue, y hoy no hay un problema de tamaño ni de tiempo que lo justifique (esto es una inferencia; no lo medí). [COMPLETAR: razón del curso o del equipo, si aplica]
+**Por qué monolito.** Una recomendación tarda milisegundos dentro del proceso y el modelo más grande pesa 4.49 MB. Separar el recomendador en otro servicio agregaría una llamada de red, otro proceso y otro despliegue, y hoy no hay un problema de tamaño ni de tiempo que lo justifique (esto es una inferencia; no lo medí). Además, el proyecto lo desarrolla una sola persona y se entrega en un solo repositorio: un solo proceso es más fácil de correr, probar y revisar.
 
 **Límites.**
 
@@ -131,7 +131,7 @@ Salida completa en [ml/resultados_comparacion.txt](ml/resultados_comparacion.txt
 - El catálogo y los modelos escalan juntos.
 - Cada proceso adicional (por ejemplo, varios *workers*) carga sus propios modelos.
 - No medí carga concurrente ni la latencia real por HTTP.
-- Convendría separar el recomendador si [COMPLETAR: por ejemplo, modelos de cientos de MB, reentrenar y desplegar el modelo sin tocar el resto, u otros sistemas que consuman las recomendaciones].
+- Convendría separar el recomendador si los modelos llegaran a pesar cientos de MB, si hiciera falta reentrenar y desplegar el modelo sin tocar el resto del sistema, o si otros sistemas además de esta app tuvieran que consumir las recomendaciones.
 
 ## 6. Guion de capturas
 
@@ -140,11 +140,11 @@ Con el backend en `127.0.0.1:8000` y la app en Chrome (`flutter run -d chrome`):
 1. **Catálogo:** `capturas/01_catalogo.jpg` y `capturas/01b_catalogo_final.jpg`.
 2. **Búsqueda** de "ficus": `capturas/02_busqueda.jpg`.
 3. **Detalle** del *Ficus lyrata*: `capturas/03_detalle.jpg`.
-4. **Entradas** (150 cm, maceta 32 cm, frágil, distancia 320, 3 días): `capturas/04a_entradas_planta.jpg` y `capturas/04b_entradas_trayecto.jpg`.
+4. **Entradas** (150 cm, maceta 32 cm, frágil, distancia 320, 3 días, otoño): `capturas/04a_entradas_planta.jpg` y `capturas/04b_entradas_trayecto.jpg`.
 5. **Selector de modelo** con el árbol preseleccionado y su descripción: `capturas/12_selector_arbol.jpg`.
 6. **Recomendación con el árbol:** Térmico 1.3 %, "Modelo: Árbol de decisión", aviso de corrección y ranking con Humedad 97.3 % bloqueada: `capturas/05_recomendacion_y_reglas.jpg`.
 7. **Descartados y plan:** `capturas/06_descartados_y_plan.jpg`.
-8. **Mismo caso con Random Forest:** selector en Bosque (`capturas/13_selector_bosque.jpg`) y recomendación Protegido 32.1 % con "Modelo: Random Forest" (`capturas/14_recomendacion_bosque.jpg`).
+8. **Mismo caso con Random Forest:** selector en Bosque (`capturas/13_selector_bosque.jpg`) y recomendación Protegido 37.7 % con "Modelo: Random Forest" y Humedad 58.8 % bloqueada (`capturas/14_recomendacion_bosque.jpg`). Es 37.7 % y no el 32.1 % del caso `curl` porque las entradas de la app (frágil, 9 kg, 1450 MXN, 20 °C, zona urbana) no son idénticas.
 9. **Registro y folio**, con el modelo: `capturas/07_folio.jpg`.
 10. **Consulta por folio** mostrando el modelo: `capturas/08_consulta_folio.jpg`.
 11. **Error de red** (opcional): `capturas/09_error_de_red.jpg`.

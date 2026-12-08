@@ -1,4 +1,29 @@
-$ curl -s -X POST http://127.0.0.1:8001/api/recomendar/ -H 'Content-Type: application/json' -d '{"distancia_km":320,"peso_kg":8.5,"altura_cm":150,"diametro_maceta_cm":30,"cantidad_plantas":1,"valor_declarado_mxn":950,"temperatura_destino_c":22,"dias_en_transito":3,"fragil":0,"raiz_desnuda":0,"tipo_planta":"interior_tropical","epoca":"primavera","prioridad":"normal","zona_destino":"periferia"}' | python -m json.tool
+$ curl -s http://127.0.0.1:8000/api/modelos/ | python -m json.tool
+{
+    "predeterminado": "arbol",
+    "modelos": [
+        {
+            "id": "arbol",
+            "nombre": "Árbol de decisión",
+            "descripcion": "Un solo árbol de reglas sí/no; el más fácil de explicar.",
+            "listo": true
+        },
+        {
+            "id": "bosque",
+            "nombre": "Random Forest",
+            "descripcion": "200 árboles que votan; más estable, pero más pesado.",
+            "listo": true
+        },
+        {
+            "id": "red",
+            "nombre": "Red neuronal (MLP)",
+            "descripcion": "Red de dos capas ocultas; aprende combinaciones de las entradas.",
+            "listo": true
+        }
+    ]
+}
+
+$ curl -s -X POST http://127.0.0.1:8000/api/recomendar/ -H 'Content-Type: application/json' -d '{"distancia_km":320,"peso_kg":8.5,"altura_cm":150,"diametro_maceta_cm":30,"cantidad_plantas":1,"valor_declarado_mxn":950,"temperatura_destino_c":22,"dias_en_transito":3,"fragil":0,"raiz_desnuda":0,"tipo_planta":"interior_tropical","epoca":"primavera","prioridad":"normal","zona_destino":"periferia"}' | python -m json.tool
 {
     "entradas": {
         "distancia_km": 320.0,
@@ -51,6 +76,8 @@ $ curl -s -X POST http://127.0.0.1:8001/api/recomendar/ -H 'Content-Type: applic
             }
         ],
         "sin_opcion_valida": false,
+        "modelo": "arbol",
+        "modelo_nombre": "Árbol de decisión",
         "plan": {
             "envio": "termico",
             "empaque": "caja de unicel con gel térmico",
