@@ -3,6 +3,8 @@
 Tópicos Selectos de Aplicaciones Web y Móviles, TECNM, 9.º semestre.
 Paulo Cesar Perez Martinez, matrícula 22121268. Dominio: **vivero / plantas**.
 
+> **Auditoría con IA local:** 2026-12-08, `qwen3.5:4b` y `gemma3:4b` (Ollama). Confirmados: clave de respaldo y `DEBUG` activo por defecto, y tráfico `http` permitido en Android. Informe en [`actividades/auditoria-ia`](../../actividades/auditoria-ia/22121268_perez.md).
+
 El sistema recomienda **cómo enviar un pedido de plantas** y sugiere **cómo regarlas** antes y después del viaje:
 
 | Envío | Para qué sirve |
