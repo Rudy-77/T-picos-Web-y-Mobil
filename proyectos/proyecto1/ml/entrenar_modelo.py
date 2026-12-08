@@ -29,6 +29,7 @@ ARCHIVOS = {
     "bosque": "modelo_bosque.joblib",
     "red": "modelo_red.joblib",
 }
+COMPRESION = {"bosque": 3}
 
 NUMERICAS = [
     "distancia_km", "peso_kg", "altura_cm", "diametro_maceta_cm", "cantidad_plantas",
@@ -50,54 +51,64 @@ def crear_clasificador(clave):
     return MLPClassifier(hidden_layer_sizes=(64, 32), early_stopping=True, max_iter=800, random_state=42)
 
 
-parser = argparse.ArgumentParser(description="Entrena un modelo del vivero.")
-parser.add_argument("--modelo", choices=list(ARCHIVOS), default="arbol")
-clave = parser.parse_args().modelo
-archivo_modelo = CARPETA_MODELOS / ARCHIVOS[clave]
+def crear_modelo(clave):
+    # La red neuronal necesita las numéricas en la misma escala; los árboles no.
+    preparacion = ColumnTransformer([
+        ("numericas", StandardScaler() if clave == "red" else "passthrough", NUMERICAS),
+        ("categoricas", OneHotEncoder(handle_unknown="ignore"), CATEGORICAS),
+    ])
+    return Pipeline([
+        ("preparacion", preparacion),
+        (clave, crear_clasificador(clave)),
+    ])
 
-datos = pd.read_csv(ARCHIVO_DATOS)
 
-x = datos[NUMERICAS + CATEGORICAS]
-y = datos[OBJETIVO]
+def leer_datos():
+    datos = pd.read_csv(ARCHIVO_DATOS)
+    return datos, datos[NUMERICAS + CATEGORICAS], datos[OBJETIVO]
 
-# stratify conserva la proporción de clases (termico es la menos frecuente).
-x_entreno, x_prueba, y_entreno, y_prueba = train_test_split(
-    x, y, test_size=0.2, stratify=y, random_state=42
-)
 
-# La red neuronal necesita las numéricas en la misma escala; los árboles no.
-preparacion = ColumnTransformer([
-    ("numericas", StandardScaler() if clave == "red" else "passthrough", NUMERICAS),
-    ("categoricas", OneHotEncoder(handle_unknown="ignore"), CATEGORICAS),
-])
+def particion(x, y):
+    # stratify conserva la proporción de clases (termico es la menos frecuente).
+    return train_test_split(x, y, test_size=0.2, stratify=y, random_state=42)
 
-modelo = Pipeline([
-    ("preparacion", preparacion),
-    (clave, crear_clasificador(clave)),
-])
 
-modelo.fit(x_entreno, y_entreno)
+def main():
+    parser = argparse.ArgumentParser(description="Entrena un modelo del vivero.")
+    parser.add_argument("--modelo", choices=list(ARCHIVOS), default="arbol")
+    clave = parser.parse_args().modelo
+    archivo_modelo = CARPETA_MODELOS / ARCHIVOS[clave]
 
-prediccion = modelo.predict(x_prueba)
-print(f"Filas: {len(datos)} (entrenamiento {len(x_entreno)}, prueba {len(x_prueba)})")
-print(f"Exactitud: {(prediccion == y_prueba).mean():.1%}")
-print(classification_report(y_prueba, prediccion, digits=3))
+    datos, x, y = leer_datos()
+    x_entreno, x_prueba, y_entreno, y_prueba = particion(x, y)
 
-etiquetas = sorted(y.unique())
-print("Matriz de confusión (filas = etiqueta real, columnas = predicción):")
-print(pd.DataFrame(
-    confusion_matrix(y_prueba, prediccion, labels=etiquetas),
-    index=etiquetas, columns=etiquetas,
-))
+    modelo = crear_modelo(clave)
+    modelo.fit(x_entreno, y_entreno)
 
-if clave == "arbol":
-    nombres = [n.split("__", 1)[1] for n in modelo.named_steps["preparacion"].get_feature_names_out()]
-    print(export_text(modelo.named_steps["arbol"], feature_names=nombres, max_depth=3))
-elif clave == "red":
-    print(f"Iteraciones del MLP: {modelo.named_steps['red'].n_iter_}")
+    prediccion = modelo.predict(x_prueba)
+    print(f"Filas: {len(datos)} (entrenamiento {len(x_entreno)}, prueba {len(x_prueba)})")
+    print(f"Exactitud: {(prediccion == y_prueba).mean():.1%}")
+    print(classification_report(y_prueba, prediccion, digits=3))
 
-archivo_modelo.parent.mkdir(parents=True, exist_ok=True)
-# Comprimido, el bosque pasa de ~17 MB a ~4.5 MB; el árbol se guarda igual que antes.
-joblib.dump(modelo, archivo_modelo, compress=3 if clave == "bosque" else 0)
-print(f"Modelo guardado en {archivo_modelo}")
-print(f"Tamaño: {archivo_modelo.stat().st_size / 1e6:.2f} MB")
+    etiquetas = sorted(y.unique())
+    print("Matriz de confusión (filas = etiqueta real, columnas = predicción):")
+    print(pd.DataFrame(
+        confusion_matrix(y_prueba, prediccion, labels=etiquetas),
+        index=etiquetas, columns=etiquetas,
+    ))
+
+    if clave == "arbol":
+        nombres = [n.split("__", 1)[1] for n in modelo.named_steps["preparacion"].get_feature_names_out()]
+        print(export_text(modelo.named_steps["arbol"], feature_names=nombres, max_depth=3))
+    elif clave == "red":
+        print(f"Iteraciones del MLP: {modelo.named_steps['red'].n_iter_}")
+
+    archivo_modelo.parent.mkdir(parents=True, exist_ok=True)
+    # Comprimido, el bosque pasa de ~17 MB a ~4.5 MB; el árbol se guarda igual que antes.
+    joblib.dump(modelo, archivo_modelo, compress=COMPRESION.get(clave, 0))
+    print(f"Modelo guardado en {archivo_modelo}")
+    print(f"Tamaño: {archivo_modelo.stat().st_size / 1e6:.2f} MB")
+
+
+if __name__ == "__main__":
+    main()
