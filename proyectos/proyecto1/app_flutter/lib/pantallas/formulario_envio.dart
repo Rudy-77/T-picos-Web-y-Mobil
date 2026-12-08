@@ -34,7 +34,9 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
   );
   String _diametroAnterior = '';
   String _modelo = modeloPredeterminado;
-  late final Future<List<ModeloIA>> _modelos = widget.api.listarModelos();
+  // Con ignore(), un fallo antes de que el selector sea visible no queda sin atrapar;
+  // el FutureBuilder lo recibe igual y muestra el aviso.
+  late final Future<List<ModeloIA>> _modelos = widget.api.listarModelos()..ignore();
 
   @override
   void dispose() {
