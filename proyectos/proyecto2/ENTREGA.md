@@ -67,7 +67,7 @@ Resultados reales de `curl` con el servidor corriendo (`python manage.py runserv
 
 Errores: mensaje vacío → 400 `{"error": "falta el mensaje", "campos": ["mensaje"]}`; `GET /api/asistente/` → 405 `{"error": "método no permitido; usa POST"}`.
 
-Pruebas automáticas: `python manage.py test` → 88 pruebas (40 del Proyecto 1 + 48 del asistente); `flutter test` → 23 (15 + 8 del chat); `flutter analyze` sin problemas.
+Pruebas automáticas: `python manage.py test` → 105 pruebas (40 del Proyecto 1 + 48 del asistente + 17 de la recuperación); `flutter test` → 24 (15 + 9 del chat); `flutter analyze` sin problemas.
 
 ## 5. Capturas del chat
 
@@ -120,3 +120,48 @@ El recomendador ofrece árbol de decisión (predeterminado), Random Forest y red
 | Red MLP | 0.908 | 0.904 ± 0.009 | 0.711 ± 0.034 |
 
 El bosque tiene una ventaja pequeña y consistente en exactitud, la red no se distingue del árbol y en `termico` no hay ganador. El árbol sigue como predeterminado porque se puede explicar regla por regla. El dataset es sintético, así que estas cifras miden qué tan bien se aprende su criterio.
+
+## 8. Recuperación sobre documentos (RAG)
+
+Corpus en `backend/envios/asistente/corpus/` (5 documentos para el comprador, 33 trozos, y 1 interno que no se indexa), TF-IDF de scikit-learn sobre grupos de 3 a 5 letras y sin LLM. El endpoint es el mismo, `POST /api/asistente/`, y agrega `fuentes`.
+
+### Por qué no hay una intención nueva
+
+Probé agregar la intención `consulta_documentos` y reentrenar. La exactitud **bajó de 0.886 a 0.846** en la partición 75/25 y **de 0.966 a 0.944** en las 89 frases nuevas (media de 30 particiones: 0.877 → 0.854), **sin mejorar las respuestas**: en una simulación con las mismas 48 preguntas, las dos opciones daban el mismo resultado. Dejé el clasificador sin cambios y la decisión de usar el corpus está en reglas (`documentos.py`). Esa lista de palabras **se escribió viendo las preguntas de prueba**, así que los resultados de esas preguntas son optimistas.
+
+### Umbral de parecido: 0.28
+
+Elegido con las preguntas «ajuste» de `ml/datos/rag_preguntas.csv` (`python ml/probar_buscador.py`). Es solo el buscador:
+
+| Umbral | Ajuste: bien (de 14) | Ajuste: sin respuesta rechazadas (de 14) | Prueba: bien / equivocado / callado (de 10) | Prueba: rechazadas (de 10) |
+|---|---|---|---|---|
+| 0.20 | 14 | 8 | 9 / 1 / 0 | 8 |
+| 0.25 | 12 | 9 | 9 / 1 / 0 | 9 |
+| **0.28** | 9 | 14 | 6 / 1 / 3 | 9 |
+| 0.30 | 7 | 14 | 5 / 1 / 4 | 10 |
+| 0.35 | 4 | 14 | 3 / 0 / 7 | 10 |
+
+### Asistente completo (`python ml/probar_rag.py -v`)
+
+Las «nuevas» se escribieron después de fijar la lista de palabras y no se usaron para cambiarla.
+
+| Preguntas con respuesta | Ajuste y prueba (24) | Nuevas (16) |
+|---|---|---|
+| Trozo correcto | 10 | 5 |
+| Contestadas bien por otra parte del asistente | 5 | 2 |
+| **Total correctas** | **15** | **7** |
+| «No tengo esa información» (el corpus sí la tenía) | 4 | 5 |
+| Trozo equivocado | 1 | 0 |
+| Otra parte del asistente, respuesta que no contesta | 4 | 4 |
+
+De las preguntas sin respuesta, ninguna de las 24 anteriores recibió un trozo. De las 9 nuevas, 8 tampoco; «¿cuánto crece un limonero enano?» recibió su ficha, que no lo dice. Cinco de esas 9 reciben la respuesta de catálogo (precio y existencias) en lugar de «no tengo esa información», porque el clasificador las toma por búsquedas. Las 4 búsquedas de catálogo con palabras de cuidados siguieron en el catálogo.
+
+Después de ver las nuevas hice un solo cambio, que no toca la lista: una pregunta de cuidados sin trozo suficiente ya no responde con la lista de precios, sino que dice que no tiene la información.
+
+### Dónde falla
+
+- **Sin información teniendo el trozo:** todas quedan debajo de 0.28. Por ejemplo «hasta cuántos grados aguanta la caja de cartón», «cuándo le echo agua a mi aloe» o «¿mi monstera pide un ambiente húmedo?».
+- **Trozo equivocado:** «qué hago apenas abra la bolsa húmeda» trae *Envío con humedad* y no *Al abrir una caja con humedad*, porque esa sección dice «empaque» y no «bolsa».
+- **Otra parte que no contesta:** «qué lleva la caja de unicel cuando hace frío» y «pueden decirme en qué ciudad va la caja» reciben la descripción de los cuatro envíos; «perdí mi número de folio para qué era» pide el folio; «cómo se riega el pothos cuando llega» recibe los envíos.
+- **Daños:** no hay política escrita; se contesta que no hay información y que no se puede prometer cambio ni reembolso.
+

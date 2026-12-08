@@ -34,6 +34,9 @@ proyecto2/
     resultados_comparacion.txt  salida de la última comparación
     entrenar_asistente.py   entrena el clasificador de intenciones del asistente
     probar_asistente.py     prueba el modelo del asistente con frases nuevas
+    probar_buscador.py      mide el umbral de la recuperación sobre el corpus
+    probar_rag.py           prueba el asistente completo (clasificador + corpus)
+    datos/rag_preguntas.csv preguntas con y sin respuesta para esas dos pruebas
     datos/asistente_intenciones.csv  1 155 frases (texto, intencion, nota)
     datos/asistente_prueba.csv       89 frases nuevas solo para medir
     datos/envios_vivero.csv 9 000 filas generadas
@@ -50,7 +53,8 @@ proyecto2/
       models.py, views.py, urls.py, admin.py
       modelo/               modelo_vivero.joblib (árbol), modelo_bosque.joblib, modelo_red.joblib
       modelo/modelo_asistente.joblib  clasificador de intenciones
-      asistente/            texto.py (folios), clasificador.py (Adapter), asistente.py (respuestas)
+      asistente/            texto.py (folios), clasificador.py (Adapter), asistente.py (respuestas),
+                            buscador.py (TF-IDF), documentos.py (cuándo usar el corpus), corpus/
       management/commands/cargar_datos_prueba.py
       tests/                pruebas de reglas, recomendador, los tres modelos, endpoints y asistente
   app_flutter/              app Flutter (paquete vivero_app)
@@ -133,7 +137,7 @@ python manage.py runserver 127.0.0.1:8000
 
 `db.sqlite3` ya viene con las tablas y los 20 productos de prueba; `cargar_datos_prueba` se puede ejecutar varias veces sin duplicar. Para empezar de cero, borra `db.sqlite3` y repite los dos primeros comandos.
 
-Pruebas automáticas (88: las 40 del Proyecto 1 más 48 del asistente: folios, clasificador, respuestas por intención, endpoint, sugerencias, búsqueda sin acentos y registro de preguntas sin respuesta):
+Pruebas automáticas (105: las 40 del Proyecto 1, 48 del asistente y 17 del corpus y la recuperación):
 
 ```bash
 python manage.py test
@@ -211,7 +215,7 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 
 La app se probó en Chrome (Flutter web).
 
-Análisis y pruebas de la app (23 pruebas de widget con `MockClient`: 15 del Proyecto 1 y 8 del chat):
+Análisis y pruebas de la app (24 pruebas de widget con `MockClient`: 15 del Proyecto 1 y 9 del chat):
 
 ```bash
 flutter analyze
@@ -243,7 +247,24 @@ Un **clasificador de intenciones** que entrené yo (TF-IDF de palabras y de cara
 | `buscar_producto` | consulta el catálogo (`ProductoRepositorio.listar`) por nombre o por categoría («¿qué plantas hay?»): lista los nombres y muestra hasta 5 tarjetas |
 | `recomendar_envio` | no elige nada: remite al formulario / `POST /api/recomendar/` mediante `accion` |
 | `info_envios` | describe los tipos de envío con `tipos_envio.py` y los límites de `reglas.py` |
-| `no_se` | fuera de dominio, poco claro o confianza menor a **0.40** |
+| `no_se` | fuera de dominio, poco claro o confianza menor a **0.40**; antes de rendirse busca en el corpus |
+| `consulta_documentos` | no la predice el modelo: es la etiqueta de una respuesta sacada del corpus |
+
+### Respuestas desde documentos (recuperación)
+
+El corpus está en `backend/envios/asistente/corpus/`: tipos de envío, cuidados y riego, fichas de plantas, cómo recibir el pedido y preguntas frecuentes (33 trozos, uno por sección `##`), más `empaque_interno.md`, que **no se indexa**. Cada documento declara `Audiencia` y `Actualizado`. Su contenido sale de `reglas.py`, `tipos_envio.py`, el catálogo y la app, y las pruebas comparan los límites, el riego y la fragilidad con el código.
+
+`buscador.py` compara la pregunta con cada trozo con TF-IDF de grupos de 3 a 5 letras (scikit-learn, sin LLM). Si el parecido es menor a **0.28** dice que no tiene la información. El asistente no redacta: devuelve el texto del trozo.
+
+Se consulta el corpus cuando el clasificador dice `no_se`, o cuando dice catálogo o envíos pero la pregunta habla de riego, luz o cuidados **y** nombra una planta o un tipo (`documentos.py`). Precio, existencias y folio siguen saliendo de la base. No hay política de daños: esas preguntas reciben un aviso fijo.
+
+```bash
+python ml/probar_buscador.py
+```
+
+```bash
+python ml/probar_rag.py -v
+```
 
 ### Entrenar el asistente (fuera de Django)
 
@@ -269,7 +290,7 @@ python ml/probar_asistente.py
 
 `POST /api/asistente/` con `{"mensaje": "..."}` (también acepta `texto`). Máximo 500 caracteres; mensaje vacío o JSON inválido responde 400 con `error`. Opcional: `"contexto": {"ultimo_folio": "VIV-20261123-0001"}` para que «¿por qué me salió?» funcione sin repetir el folio (el servidor no guarda estado; la app manda el último folio).
 
-Respuesta: `intencion`, `confianza`, `respuesta` y, según el caso, `folio`, `pedido` (resumen: folio, fecha, producto, envío, si hubo corrección y plan; no las entradas completas), `productos` o `accion` (`{"tipo": "abrir_formulario_envio", "endpoint": "/api/recomendar/"}`).
+Respuesta: `intencion`, `confianza`, `respuesta` y, según el caso, `folio`, `pedido` (resumen: folio, fecha, producto, envío, si hubo corrección y plan; no las entradas completas), `productos` o `accion` (`{"tipo": "abrir_formulario_envio", "endpoint": "/api/recomendar/"}`). Si la respuesta salió del corpus trae `fuentes`: `[{"documento", "seccion", "actualizado"}]`.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/api/asistente/ -H 'Content-Type: application/json' -d '{"mensaje":"hola, buenas tardes"}'
@@ -287,10 +308,13 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 
 ### Chat en la app
 
-Ícono de burbuja en la barra del catálogo → `PantallaChat`: burbujas, indicador mientras responde, error de red con «Reintentar», tres sugerencias al inicio y otras según cada respuesta (el servidor las manda en `sugerencias`), tarjetas de producto que abren el detalle, resumen del pedido y botón que abre el formulario de envío. Al registrar un pedido, la app recuerda su folio y lo manda como contexto. Se usa la misma `API_BASE_URL`.
+Ícono de burbuja en la barra del catálogo → `PantallaChat`: burbujas, indicador mientras responde, error de red con «Reintentar», tres sugerencias al inicio y otras según cada respuesta (el servidor las manda en `sugerencias`), las fuentes de lo que salió del corpus, tarjetas de producto que abren el detalle, resumen del pedido y botón que abre el formulario de envío. Al registrar un pedido, la app recuerda su folio y lo manda como contexto. Se usa la misma `API_BASE_URL`.
 
 ## Limitaciones conocidas
 
+- La recuperación compara letras, no significado: con otras palabras puede decir que no tiene algo que sí está en el corpus. En 16 preguntas nuevas contestó bien 7 (ver ENTREGA.md).
+- La lista de palabras que desvía al corpus es fija y se escribió viendo las primeras preguntas de prueba.
+- El catálogo no indica la luz de 11 de las 14 plantas y el vivero no tiene política de daños escrita: son huecos que no se rellenaron.
 - El dataset es sintético: el modelo aprende el criterio con el que se generó, no datos reales de un vivero.
 - El árbol tiene hojas casi puras; cuando las reglas descartan la clase preferida, la alternativa suele tener confianza baja (1 a 3 %). Se muestra tal cual, sin maquillarla.
 - El Random Forest pesa 4.49 MB y tarda unas 5 veces más por predicción que el árbol (3.5 ms contra 0.7 ms en el equipo donde se midió). Con estos tamaños sigue siendo poco.
