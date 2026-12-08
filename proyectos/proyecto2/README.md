@@ -295,7 +295,7 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 - Los pedidos registrados antes del selector no guardaban el modelo, y la app los muestra como árbol porque era el único. La base entregada no tiene pedidos.
 - El folio se ordena como texto: funciona hasta 9 999 pedidos por día.
 - Si se pierde la respuesta de un `POST /api/pedidos/` y el usuario pulsa "Reintentar", podría registrarse un pedido duplicado (no hay llave de idempotencia).
-- Las fuentes (Barlow Condensed y Barlow, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.
+- Las fuentes (Bricolage Grotesque para títulos y Atkinson Hyperlegible para el texto, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.
 - El asistente se entrenó con 1 155 frases; lo que no se parezca a ellas puede clasificarse mal o caer en `no_se`. Las 89 frases de prueba también las escribí yo, por lo que su exactitud es optimista.
 - La búsqueda de productos ignora mayúsculas y acentos comparando en Python, porque SQLite no lo hace; sirve para un catálogo pequeño. No tolera faltas de ortografía.
 - Las preguntas que caen en `no_se` se guardan en `backend/preguntas_sin_respuesta.csv` (fecha, texto y confianza) para ampliar el corpus. Ese archivo no se versiona porque contiene lo que escriba la gente; la ruta se cambia con `DJANGO_NO_SE_PATH`.
