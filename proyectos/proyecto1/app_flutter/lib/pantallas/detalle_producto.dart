@@ -62,38 +62,66 @@ class _Contenido extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(p.nombre, style: tema.textTheme.headlineSmall),
-          const SizedBox(height: 4),
-          Text(
-            [
-              p.categoria,
-              if (p.tipoPlanta != null) tiposPlanta[p.tipoPlanta] ?? p.tipoPlanta!,
-            ].join(' · '),
-            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          Row(
+            spacing: 12,
+            children: [
+              Insignia(iconoCategoria(p.categoria)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.nombre, style: tema.textTheme.headlineSmall),
+                    Text(
+                      [
+                        p.categoria,
+                        if (p.tipoPlanta != null) tiposPlanta[p.tipoPlanta] ?? p.tipoPlanta!,
+                      ].join(' · '),
+                      style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(p.descripcion),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          Text(p.descripcion, style: tema.textTheme.bodyLarge),
+          const SizedBox(height: 16),
           Card(
-            child: Column(
-              children: [
-                ListTile(
-                  title: const Text('Precio'),
-                  trailing: Text('\$${p.precioMxn.toStringAsFixed(2)} MXN'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 24,
+                runSpacing: 12,
+                children: [
+                  _Dato(
+                    'Precio',
+                    '\$${p.precioMxn.toStringAsFixed(2)} MXN',
+                    estilo: tema.textTheme.headlineSmall,
+                  ),
+                  _Dato('Existencias', '${p.stock}', estilo: tema.textTheme.headlineSmall),
+                ],
+              ),
+            ),
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: LayoutBuilder(
+                builder: (context, medidas) => Wrap(
+                  runSpacing: 16,
+                  children: [
+                    for (final dato in [
+                      _Dato('Peso', medida(p.pesoKg, 'kg')),
+                      _Dato('Altura', medida(p.alturaCm, 'cm')),
+                      _Dato('Diámetro de maceta', medida(p.diametroMacetaCm, 'cm')),
+                      _Dato('Frágil', p.fragil ? 'Sí' : 'No'),
+                      _Dato('Raíz desnuda', p.raizDesnuda ? 'Sí' : 'No'),
+                    ])
+                      SizedBox(width: medidas.maxWidth / 2, child: dato),
+                  ],
                 ),
-                ListTile(title: const Text('Existencias'), trailing: Text('${p.stock}')),
-                ListTile(title: const Text('Peso'), trailing: Text(medida(p.pesoKg, 'kg'))),
-                ListTile(title: const Text('Altura'), trailing: Text(medida(p.alturaCm, 'cm'))),
-                ListTile(
-                  title: const Text('Diámetro de maceta'),
-                  trailing: Text(medida(p.diametroMacetaCm, 'cm')),
-                ),
-                ListTile(title: const Text('Frágil'), trailing: Text(p.fragil ? 'Sí' : 'No')),
-                ListTile(
-                  title: const Text('Raíz desnuda'),
-                  trailing: Text(p.raizDesnuda ? 'Sí' : 'No'),
-                ),
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -119,6 +147,26 @@ class _Contenido extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _Dato extends StatelessWidget {
+  final String etiqueta;
+  final String valor;
+  final TextStyle? estilo;
+
+  const _Dato(this.etiqueta, this.valor, {this.estilo});
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(etiqueta, style: TextStyle(color: tema.colorScheme.onSurfaceVariant)),
+        Text(valor, style: estilo ?? tema.textTheme.titleMedium),
+      ],
     );
   }
 }

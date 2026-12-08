@@ -79,6 +79,14 @@ class Insignia extends StatelessWidget {
   }
 }
 
+IconData iconoCategoria(String categoria) => switch (categoria) {
+  'planta' => Icons.local_florist_outlined,
+  'maceta' => Icons.yard_outlined,
+  'sustrato' => Icons.grass,
+  'fertilizante' => Icons.science_outlined,
+  _ => Icons.category_outlined,
+};
+
 // Animación de los botones: se encogen un poco al presionarlos y regresan al soltar.
 // Usa Listener para no quitarle el toque al botón que envuelve.
 class Presionable extends StatefulWidget {
