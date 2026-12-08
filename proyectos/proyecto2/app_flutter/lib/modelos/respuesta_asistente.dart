@@ -37,6 +37,21 @@ class ResumenPedido {
   }
 }
 
+// Sección del corpus de la que salió la respuesta.
+class Fuente {
+  final String documento;
+  final String seccion;
+  final String actualizado;
+
+  const Fuente({required this.documento, required this.seccion, required this.actualizado});
+
+  factory Fuente.fromJson(Map<String, dynamic> json) => Fuente(
+    documento: json['documento'] as String,
+    seccion: json['seccion'] as String,
+    actualizado: json['actualizado'] as String,
+  );
+}
+
 class RespuestaAsistente {
   final String intencion;
   final double confianza;
@@ -45,6 +60,7 @@ class RespuestaAsistente {
   final ResumenPedido? pedido;
   final bool abreFormularioEnvio;
   final List<String> sugerencias;
+  final List<Fuente> fuentes;
 
   const RespuestaAsistente({
     required this.intencion,
@@ -54,6 +70,7 @@ class RespuestaAsistente {
     this.pedido,
     this.abreFormularioEnvio = false,
     this.sugerencias = const [],
+    this.fuentes = const [],
   });
 
   factory RespuestaAsistente.fromJson(Map<String, dynamic> json) => RespuestaAsistente(
@@ -69,5 +86,8 @@ class RespuestaAsistente {
     abreFormularioEnvio:
         (json['accion'] as Map<String, dynamic>?)?['tipo'] == 'abrir_formulario_envio',
     sugerencias: ((json['sugerencias'] as List?) ?? []).cast<String>(),
+    fuentes: ((json['fuentes'] as List?) ?? [])
+        .map((f) => Fuente.fromJson(f as Map<String, dynamic>))
+        .toList(),
   );
 }

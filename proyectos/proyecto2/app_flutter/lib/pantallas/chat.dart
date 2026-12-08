@@ -219,6 +219,14 @@ class _Burbuja extends StatelessWidget {
                 ),
               ),
             if (respuesta != null) ...[
+              for (final fuente in respuesta.fuentes)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 4),
+                  child: Text(
+                    'Fuente: ${fuente.documento} › ${fuente.seccion} (${fuente.actualizado})',
+                    style: tema.textTheme.bodySmall?.copyWith(color: colores.onSurfaceVariant),
+                  ),
+                ),
               for (final producto in respuesta.productos)
                 Card(
                   clipBehavior: Clip.antiAlias,

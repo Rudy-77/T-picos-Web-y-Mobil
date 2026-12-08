@@ -183,6 +183,36 @@ void main() {
     expect(api.ultimoFolio.value, folio);
   });
 
+  testWidgets('una respuesta del corpus muestra sus fuentes y las demás no', (tester) async {
+    var preguntas = 0;
+    final api = ApiVivero(
+      cliente: MockClient((_) async {
+        preguntas++;
+        return json(
+          preguntas == 1
+              ? simple('no_se', 'Regar ligero.', {
+                  'fuentes': [
+                    {
+                      'documento': 'cuidados_riego.md',
+                      'seccion': 'Riego de suculentas',
+                      'actualizado': '2026-12-08',
+                    },
+                  ],
+                })
+              : simple('saludo', '¡Hola!'),
+        );
+      }),
+    );
+
+    await abrirChat(tester, api);
+    await escribir(tester, '¿cómo riego mi suculenta?');
+    const fuente = 'Fuente: cuidados_riego.md › Riego de suculentas (2026-12-08)';
+    expect(find.text(fuente), findsOneWidget);
+
+    await escribir(tester, 'hola');
+    expect(find.textContaining('Fuente:'), findsOneWidget);
+  });
+
   testWidgets('los botones cambian según la respuesta y mandan su texto', (tester) async {
     final enviados = <String>[];
     final api = ApiVivero(
