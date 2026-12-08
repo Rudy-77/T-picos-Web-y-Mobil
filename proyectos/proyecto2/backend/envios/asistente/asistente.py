@@ -6,6 +6,7 @@ from .. import reglas
 from ..acentos import sin_acentos
 from ..tipos_envio import TIPOS_ENVIO
 from .clasificador import obtener_clasificador
+from .documentos import SIN_POLITICA_DE_DANOS, conviene_el_corpus, pregunta_por_danos, responder_documentos
 from .texto import extraer_folio
 
 # Bajo esta confianza respondo no_se; el valor lo elegí con validación cruzada.
@@ -315,6 +316,21 @@ def responder(mensaje, contexto, buscar_pedido, listar_productos, clasificador=N
     intencion = clasificador.clasificar(mensaje)
     nombre = intencion.nombre if intencion.confianza >= UMBRAL_CONFIANZA else "no_se"
     datos = {"intencion": nombre, "confianza": intencion.confianza}
+
+    # Los daños van primero: sin política escrita, ninguna otra rama debe sonar a promesa.
+    if pregunta_por_danos(mensaje):
+        datos.update(intencion="no_se", respuesta=SIN_POLITICA_DE_DANOS)
+        datos["sugerencias"] = sugerir(mensaje, datos)
+        return datos
+    if conviene_el_corpus(nombre, mensaje):
+        del_corpus = responder_documentos(mensaje)
+        if del_corpus:
+            datos.update(del_corpus, intencion="consulta_documentos")
+            datos["sugerencias"] = sugerir(mensaje, datos)
+            return datos
+        # Preguntó por cuidados y no hay trozo: una lista de precios no le contesta.
+        if nombre == "buscar_producto":
+            nombre = datos["intencion"] = "no_se"
 
     if nombre == "saludo":
         datos["respuesta"] = f"¡Hola! Soy el asistente del vivero. {MENU}"
