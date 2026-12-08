@@ -42,7 +42,7 @@ class SelectorModelo extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(elegido.nombre, style: tema.textTheme.titleSmall),
-        Text(elegido.descripcion),
+        Text(elegido.descripcion, style: TextStyle(color: tema.colorScheme.onSurfaceVariant)),
         if (noListos.isNotEmpty)
           Text(
             'No disponible en el servidor: ${noListos.join(', ')}',

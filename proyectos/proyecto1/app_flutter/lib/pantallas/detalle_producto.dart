@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../modelos/caracteristicas.dart';
 import '../modelos/producto.dart';
 import '../servicios/api_vivero.dart';
-import '../tema.dart';
 import '../widgets/estados.dart';
 import '../widgets/estilo.dart';
 import 'formulario_envio.dart';
@@ -70,7 +69,7 @@ class _Contenido extends StatelessWidget {
               p.categoria,
               if (p.tipoPlanta != null) tiposPlanta[p.tipoPlanta] ?? p.tipoPlanta!,
             ].join(' · '),
-            style: const TextStyle(color: Colores.textoTenue),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           Text(p.descripcion),

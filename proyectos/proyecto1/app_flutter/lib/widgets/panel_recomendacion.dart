@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../modelos/recomendacion.dart';
-import '../tema.dart';
 import 'estilo.dart';
 
 // Se reutiliza en el resultado y en la consulta por folio.
@@ -19,24 +18,21 @@ class PanelRecomendacion extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          color: Colores.morado,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Envío recomendado'),
-                Text(nombreEnvio(r.envio), style: tema.textTheme.headlineMedium),
-                const SizedBox(height: 4),
-                Text('Confianza del modelo: $porcentaje %'),
-                Text('Modelo: ${r.modeloNombre}'),
-                const SizedBox(height: 8),
-                Text(r.motivo),
-              ],
-            ),
+        Etiqueta(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Envío recomendado'),
+              Text(nombreEnvio(r.envio), style: tema.textTheme.headlineMedium),
+              const SizedBox(height: 4),
+              Text('Confianza del modelo: $porcentaje %'),
+              Text('Modelo: ${r.modeloNombre}'),
+              const SizedBox(height: 8),
+              Text(r.motivo),
+            ],
           ),
         ),
+        const SizedBox(height: 4),
         if (r.corregidoPorReglas)
           Card(
             color: tema.colorScheme.tertiaryContainer,
@@ -61,7 +57,7 @@ class PanelRecomendacion extends StatelessWidget {
             dense: true,
             leading: Icon(
               opcion.posible ? Icons.check_circle : Icons.block,
-              color: opcion.posible ? Colores.exito : tema.colorScheme.error,
+              color: opcion.posible ? tema.colorScheme.primary : tema.colorScheme.error,
             ),
             title: Text(nombreEnvio(opcion.envio)),
             subtitle: Padding(
@@ -77,7 +73,7 @@ class PanelRecomendacion extends StatelessWidget {
               child: Text(
                 '${(opcion.probabilidad * 100).toStringAsFixed(1)} %',
                 textAlign: TextAlign.right,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: tema.textTheme.titleSmall,
               ),
             ),
           ),
@@ -127,10 +123,7 @@ class _Dato extends StatelessWidget {
     child: Text.rich(
       TextSpan(
         children: [
-          TextSpan(
-            text: '$etiqueta: ',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
+          TextSpan(text: '$etiqueta: ', style: Theme.of(context).textTheme.titleSmall),
           TextSpan(text: valor),
         ],
       ),

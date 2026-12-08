@@ -6,7 +6,6 @@ import '../modelos/pedido.dart';
 import '../modelos/producto.dart';
 import '../modelos/recomendacion.dart';
 import '../servicios/api_vivero.dart';
-import '../tema.dart';
 import '../widgets/estados.dart';
 import '../widgets/estilo.dart';
 
@@ -73,13 +72,15 @@ class _PantallaConfirmacionState extends State<PantallaConfirmacion> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.check_circle, size: 56, color: Colores.exito),
+                    Icon(Icons.check_circle, size: 56, color: tema.colorScheme.primary),
                     const SizedBox(height: 12),
                     Text('Pedido registrado', style: tema.textTheme.titleLarge),
                     const SizedBox(height: 8),
                     SelectableText(
                       pedido.folio,
-                      style: tema.textTheme.headlineSmall?.copyWith(color: Colores.dorado),
+                      style: tema.textTheme.headlineSmall?.copyWith(
+                        color: tema.colorScheme.primary,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
