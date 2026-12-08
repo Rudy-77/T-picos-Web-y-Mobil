@@ -11,7 +11,8 @@ import '../widgets/estilo.dart';
 import 'detalle_producto.dart';
 import 'formulario_envio.dart';
 
-const sugerencias = ['Rastrear mi pedido', 'Ver productos', '¿Cómo se manda una planta?'];
+// Las del inicio; después las manda el servidor con cada respuesta.
+const sugerenciasIniciales = ['Rastrear mi pedido', 'Ver productos', '¿Cómo se manda una planta?'];
 
 class PantallaChat extends StatefulWidget {
   final ApiVivero api;
@@ -102,7 +103,11 @@ class _PantallaChatState extends State<PantallaChat> {
 
   @override
   Widget build(BuildContext context) {
-    final soloBienvenida = _mensajes.length == 1;
+    final sugerencias = _mensajes.length == 1
+        ? sugerenciasIniciales
+        : _esperando
+        ? const <String>[]
+        : _mensajes.last.respuesta?.sugerencias ?? const <String>[];
     return Scaffold(
       appBar: AppBar(title: const Text('Asistente')),
       body: AnchoMaximo(
@@ -121,13 +126,14 @@ class _PantallaChatState extends State<PantallaChat> {
                     alReintentar: mensaje.esError ? () => _reintentar(mensaje) : null,
                     alAbrirProducto: (p) =>
                         _abrir(PantallaDetalleProducto(api: widget.api, productoId: p.id)),
-                    alAbrirFormulario: () =>
-                        _abrir(PantallaFormularioEnvio(api: widget.api, inicial: Caracteristicas())),
+                    alAbrirFormulario: () => _abrir(
+                      PantallaFormularioEnvio(api: widget.api, inicial: Caracteristicas()),
+                    ),
                   );
                 },
               ),
             ),
-            if (soloBienvenida)
+            if (sugerencias.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Align(

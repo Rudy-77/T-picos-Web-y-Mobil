@@ -1,11 +1,14 @@
 """Pruebas del asistente: folios, clasificador, respuestas por intención y endpoint."""
 
+import csv
 import io
 import json
+import tempfile
+from pathlib import Path
 from unittest import TestCase as TestCaseSimple
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from envios.asistente import asistente
 from envios.asistente.clasificador import ClasificadorIntenciones, Intencion, obtener_clasificador
@@ -235,6 +238,8 @@ class PruebasResponder(TestCaseSimple):
         self.assertNotIn("pedido", datos)
 
 
+# Las pruebas que llegan a no_se no deben escribir en el registro del proyecto.
+@override_settings(RUTA_SIN_RESPUESTA=Path(tempfile.gettempdir()) / "vivero_pruebas_sin_respuesta.csv")
 class PruebasEndpoint(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -350,3 +355,72 @@ class PruebasEndpoint(TestCase):
         from envios.models import Pedido
         self.preguntar("quiero hacer un pedido")
         self.assertEqual(Pedido.objects.count(), 0)
+
+
+class PruebasSinRespuesta(TestCase):
+    def setUp(self):
+        carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(carpeta.cleanup)
+        self.ruta = Path(carpeta.name) / "sin_respuesta.csv"
+
+    def preguntar(self, mensaje, ruta=None):
+        with override_settings(RUTA_SIN_RESPUESTA=ruta or self.ruta):
+            return self.client.post("/api/asistente/", json.dumps({"mensaje": mensaje}),
+                                    content_type="application/json")
+
+    def filas(self):
+        with self.ruta.open(encoding="utf-8", newline="") as archivo:
+            return list(csv.reader(archivo))
+
+    def test_guarda_solo_lo_que_no_entendio(self):
+        self.preguntar("hola")
+        self.assertFalse(self.ruta.exists())
+        self.preguntar("¿quién ganó el partido de ayer?")
+        self.preguntar("=2+2")
+        filas = self.filas()
+        self.assertEqual(filas[0], ["fecha", "mensaje", "confianza"])
+        self.assertEqual(filas[1][1], "¿quién ganó el partido de ayer?")
+        self.assertEqual(filas[2][1], "'=2+2")
+
+    def test_si_no_puede_guardar_igual_responde(self):
+        with self.assertLogs("envios.registro", "WARNING"):
+            respuesta = self.preguntar("¿quién ganó el partido de ayer?", ruta=self.ruta / "no" / "existe.csv")
+        self.assertEqual(respuesta.status_code, 200)
+
+
+class PruebasSugerencias(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("cargar_datos_prueba", stdout=io.StringIO())
+
+    def preguntar(self, mensaje):
+        return self.client.post("/api/asistente/", json.dumps({"mensaje": mensaje}),
+                                content_type="application/json").json()
+
+    def test_el_asistente_entiende_cada_boton(self):
+        esperadas = {
+            asistente.VER_PRODUCTOS: "buscar_producto",
+            asistente.RASTREAR: "rastreo_folio",
+            asistente.COMO_MANDAR: "recomendar_envio",
+            asistente.TIPOS_DE_ENVIO: "info_envios",
+            asistente.TIPOS_DE_PLANTAS: "buscar_producto",
+            asistente.MAS_BARATA: "buscar_producto",
+            asistente.POR_QUE: "explicar_recomendacion",
+        }
+        for mensaje, intencion in esperadas.items():
+            with self.subTest(mensaje):
+                self.assertEqual(self.preguntar(mensaje)["intencion"], intencion)
+
+    def test_dependen_de_la_respuesta_y_no_repiten_la_pregunta(self):
+        self.assertEqual(self.preguntar("gracias, adiós")["sugerencias"], [])
+        sugerencias = self.preguntar(asistente.TIPOS_DE_PLANTAS)["sugerencias"]
+        self.assertIn(asistente.MAS_BARATA, sugerencias)
+        self.assertNotIn(asistente.TIPOS_DE_PLANTAS, sugerencias)
+
+    def test_busqueda_sin_acentos(self):
+        for texto in ("citricos", "cítricos", "CITRICOS"):
+            with self.subTest(texto):
+                encontrados = self.client.get("/api/productos/", {"q": texto}).json()
+                self.assertIn("Fertilizante líquido para cítricos", json.dumps(encontrados, ensure_ascii=False))
+        respuesta = self.preguntar("¿tienen fertilizante liquido?")
+        self.assertIn("Fertilizante líquido para cítricos", [p["nombre"] for p in respuesta["productos"]])

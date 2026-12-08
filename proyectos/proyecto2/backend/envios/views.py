@@ -9,6 +9,7 @@ from django.views.decorators.csrf import csrf_exempt
 from . import servicios
 from .asistente import asistente
 from .models import CATEGORIAS
+from .registro import registrar_sin_respuesta
 from .repositorios import ProductoRepositorio
 
 
@@ -124,11 +125,14 @@ def asistente_chat(request):
         mensaje, contexto = leer_mensaje(leer_json(request))
     except servicios.ErrorDeEntrada as error:
         return responder(error.a_dict(), status=400)
-    return responder(asistente.responder(
+    datos = asistente.responder(
         mensaje, contexto,
         buscar_pedido=servicios.buscar_pedido,
         listar_productos=listar_para_asistente,
-    ))
+    )
+    if datos["intencion"] == "no_se":
+        registrar_sin_respuesta(mensaje, datos["confianza"])
+    return responder(datos)
 
 
 @csrf_exempt

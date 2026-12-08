@@ -1,9 +1,9 @@
 """Patrón Repository: el único lugar que consulta y guarda en la base de datos."""
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
 from django.utils import timezone
 
+from .acentos import sin_acentos
 from .models import Pedido, Producto
 
 INTENTOS_FOLIO = 5
@@ -14,10 +14,13 @@ class ProductoRepositorio:
     def listar(texto="", categoria=""):
         productos = Producto.objects.all()
         if texto:
-            productos = productos.filter(
-                Q(nombre__icontains=texto) | Q(descripcion__icontains=texto)
-                | Q(tipo_planta__icontains=texto) | Q(categoria__icontains=texto)
-            )
+            # SQLite no ignora acentos, así que comparo en Python; el catálogo es pequeño.
+            buscado = sin_acentos(texto)
+            productos = productos.filter(pk__in=[
+                p.pk for p in productos
+                if any(buscado in sin_acentos(campo)
+                       for campo in (p.nombre, p.descripcion, p.tipo_planta, p.categoria))
+            ])
         if categoria:
             productos = productos.filter(categoria=categoria)
         return productos

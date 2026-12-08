@@ -44,6 +44,7 @@ class RespuestaAsistente {
   final List<Producto> productos;
   final ResumenPedido? pedido;
   final bool abreFormularioEnvio;
+  final List<String> sugerencias;
 
   const RespuestaAsistente({
     required this.intencion,
@@ -52,6 +53,7 @@ class RespuestaAsistente {
     this.productos = const [],
     this.pedido,
     this.abreFormularioEnvio = false,
+    this.sugerencias = const [],
   });
 
   factory RespuestaAsistente.fromJson(Map<String, dynamic> json) => RespuestaAsistente(
@@ -66,5 +68,6 @@ class RespuestaAsistente {
         : ResumenPedido.fromJson(json['pedido'] as Map<String, dynamic>),
     abreFormularioEnvio:
         (json['accion'] as Map<String, dynamic>?)?['tipo'] == 'abrir_formulario_envio',
+    sugerencias: ((json['sugerencias'] as List?) ?? []).cast<String>(),
   );
 }

@@ -182,4 +182,30 @@ void main() {
     await api.registrarPedido(Caracteristicas());
     expect(api.ultimoFolio.value, folio);
   });
+
+  testWidgets('los botones cambian según la respuesta y mandan su texto', (tester) async {
+    final enviados = <String>[];
+    final api = ApiVivero(
+      cliente: MockClient((peticion) async {
+        enviados.add((jsonDecode(peticion.body) as Map<String, dynamic>)['mensaje'] as String);
+        return json(
+          enviados.length == 1
+              ? simple('buscar_producto', 'Catálogo.', {
+                  'sugerencias': ['¿Cuál es la planta más barata?'],
+                })
+              : simple('despedida_gracias', 'Con gusto.', {'sugerencias': <String>[]}),
+        );
+      }),
+    );
+
+    await abrirChat(tester, api);
+    await tester.tap(find.text('Ver productos'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActionChip), findsOneWidget);
+
+    await tester.tap(find.text('¿Cuál es la planta más barata?'));
+    await tester.pumpAndSettle();
+    expect(enviados, ['Ver productos', '¿Cuál es la planta más barata?']);
+    expect(find.byType(ActionChip), findsNothing);
+  });
 }

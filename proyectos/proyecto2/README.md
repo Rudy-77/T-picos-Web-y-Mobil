@@ -131,7 +131,7 @@ python manage.py runserver 127.0.0.1:8000
 
 `db.sqlite3` ya viene con las tablas y los 20 productos de prueba; `cargar_datos_prueba` se puede ejecutar varias veces sin duplicar. Para empezar de cero, borra `db.sqlite3` y repite los dos primeros comandos.
 
-Pruebas automáticas (83: las 40 del Proyecto 1 más 43 del asistente: folios, clasificador, respuestas por intención y endpoint):
+Pruebas automáticas (88: las 40 del Proyecto 1 más 48 del asistente: folios, clasificador, respuestas por intención, endpoint, sugerencias, búsqueda sin acentos y registro de preguntas sin respuesta):
 
 ```bash
 python manage.py test
@@ -209,7 +209,7 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 
 La app se probó en Chrome (Flutter web).
 
-Análisis y pruebas de la app (22 pruebas de widget con `MockClient`: 15 del Proyecto 1 y 7 del chat):
+Análisis y pruebas de la app (23 pruebas de widget con `MockClient`: 15 del Proyecto 1 y 8 del chat):
 
 ```bash
 flutter analyze
@@ -285,7 +285,7 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 
 ### Chat en la app
 
-Ícono de burbuja en la barra del catálogo → `PantallaChat`: burbujas, indicador mientras responde, error de red con «Reintentar», tres sugerencias al inicio, tarjetas de producto que abren el detalle, resumen del pedido y botón que abre el formulario de envío. Al registrar un pedido, la app recuerda su folio y lo manda como contexto. Se usa la misma `API_BASE_URL`.
+Ícono de burbuja en la barra del catálogo → `PantallaChat`: burbujas, indicador mientras responde, error de red con «Reintentar», tres sugerencias al inicio y otras según cada respuesta (el servidor las manda en `sugerencias`), tarjetas de producto que abren el detalle, resumen del pedido y botón que abre el formulario de envío. Al registrar un pedido, la app recuerda su folio y lo manda como contexto. Se usa la misma `API_BASE_URL`.
 
 ## Limitaciones conocidas
 
@@ -297,6 +297,7 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 - Si se pierde la respuesta de un `POST /api/pedidos/` y el usuario pulsa "Reintentar", podría registrarse un pedido duplicado (no hay llave de idempotencia).
 - Las fuentes (Barlow Condensed y Barlow, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.
 - El asistente se entrenó con 1 155 frases; lo que no se parezca a ellas puede clasificarse mal o caer en `no_se`. Las 89 frases de prueba también las escribí yo, por lo que su exactitud es optimista.
-- La búsqueda de productos usa `icontains` de SQLite, que no ignora acentos: «citricos» sin acento no encuentra «Cítrico injertado».
+- La búsqueda de productos ignora mayúsculas y acentos comparando en Python, porque SQLite no lo hace; sirve para un catálogo pequeño. No tolera faltas de ortografía.
+- Las preguntas que caen en `no_se` se guardan en `backend/preguntas_sin_respuesta.csv` (fecha, texto y confianza) para ampliar el corpus. Ese archivo no se versiona porque contiene lo que escriba la gente; la ruta se cambia con `DJANGO_NO_SE_PATH`.
 - El sistema guarda pedidos pero no tiene seguimiento de paquetería: «rastreo» devuelve lo registrado, no la ubicación de un paquete.
 - Los folios son consecutivos (adivinables) y `GET /api/pedidos/<folio>/` devuelve el pedido completo, incluidas las entradas. El asistente muestra solo un resumen, pero eso no es control de acceso. Es una limitación heredada del Proyecto 1 que no se corrigió.

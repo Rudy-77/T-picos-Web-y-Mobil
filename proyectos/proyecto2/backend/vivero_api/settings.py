@@ -61,6 +61,9 @@ DATABASES = {
     }
 }
 
+# Preguntas que el asistente no supo contestar; no se versiona porque lleva lo que escribe la gente.
+RUTA_SIN_RESPUESTA = os.environ.get("DJANGO_NO_SE_PATH", BASE_DIR / "preguntas_sin_respuesta.csv")
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

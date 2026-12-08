@@ -1,9 +1,9 @@
 """Responde al comprador según su intención; no decide envíos, eso lo hace el recomendador."""
 
 import re
-import unicodedata
 
 from .. import reglas
+from ..acentos import sin_acentos
 from ..tipos_envio import TIPOS_ENVIO
 from .clasificador import obtener_clasificador
 from .texto import extraer_folio
@@ -35,7 +35,7 @@ PALABRAS_VACIAS = {
 
 CATEGORIAS = ("planta", "maceta", "sustrato", "fertilizante")
 PLURALES = {"planta": "plantas", "maceta": "macetas", "sustrato": "sustratos", "fertilizante": "fertilizantes"}
-SINONIMOS = {"abono": "fertilizante", "tierra": "sustrato", "árbol": "frutal"}
+SINONIMOS = {"abono": "fertilizante", "tierra": "sustrato", "árbol": "frutal", "arbol": "frutal"}
 
 ENVIOS_NOMBRES = {"estandar": "estándar", "protegido": "protegido", "humedad": "humedad", "termico": "térmico"}
 
@@ -50,10 +50,14 @@ LIMITES_TEXTO = {
 MENU = ("Puedo rastrear tu pedido con su folio, explicarte por qué te salió un envío, "
         "buscar productos del catálogo y contarte cómo son los tipos de envío.")
 
-
-def sin_acentos(texto):
-    descompuesto = unicodedata.normalize("NFD", texto.lower())
-    return "".join(c for c in descompuesto if unicodedata.category(c) != "Mn")
+# Botones que propone la app; las pruebas comprueban que el asistente entiende cada uno.
+VER_PRODUCTOS = "Ver productos"
+RASTREAR = "Rastrear mi pedido"
+COMO_MANDAR = "¿Cómo se manda una planta?"
+TIPOS_DE_ENVIO = "¿Cómo son los tipos de envío?"
+TIPOS_DE_PLANTAS = "¿Qué tipos de plantas tienen?"
+MAS_BARATA = "¿Cuál es la planta más barata?"
+POR_QUE = "¿Por qué me salió ese envío?"
 
 
 def terminos_busqueda(mensaje):
@@ -285,6 +289,27 @@ def responder_folio(intencion, mensaje, contexto, buscar_pedido):
     return {"respuesta": texto, "folio": folio, "pedido": resumen_pedido(pedido)}
 
 
+def sugerir(mensaje, datos):
+    """Siguientes preguntas probables según lo que se acaba de contestar."""
+    intencion = datos["intencion"]
+    if intencion == "despedida_gracias":
+        opciones = []
+    elif intencion == "rastreo_folio" and "pedido" in datos:
+        opciones = [POR_QUE, TIPOS_DE_ENVIO, VER_PRODUCTOS]
+    elif intencion == "explicar_recomendacion" and "pedido" in datos:
+        opciones = [RASTREAR, TIPOS_DE_ENVIO, VER_PRODUCTOS]
+    elif intencion == "buscar_producto":
+        opciones = [TIPOS_DE_PLANTAS, MAS_BARATA, COMO_MANDAR if datos.get("productos") else VER_PRODUCTOS]
+    elif intencion == "recomendar_envio":
+        opciones = [TIPOS_DE_ENVIO, VER_PRODUCTOS]
+    elif intencion in ("info_envios", "rastreo_folio", "explicar_recomendacion"):
+        opciones = [COMO_MANDAR, VER_PRODUCTOS]
+    else:
+        opciones = [VER_PRODUCTOS, RASTREAR, COMO_MANDAR]
+    # No propongo lo que se acaba de preguntar.
+    return [o for o in opciones if sin_acentos(o) != sin_acentos(mensaje.strip())]
+
+
 def responder(mensaje, contexto, buscar_pedido, listar_productos, clasificador=None):
     clasificador = clasificador or obtener_clasificador()
     intencion = clasificador.clasificar(mensaje)
@@ -317,4 +342,5 @@ def responder(mensaje, contexto, buscar_pedido, listar_productos, clasificador=N
     else:
         datos["intencion"] = "no_se"
         datos["respuesta"] = f"No estoy seguro de haberte entendido o no tengo esa información. {MENU}"
+    datos["sugerencias"] = sugerir(mensaje, datos)
     return datos
