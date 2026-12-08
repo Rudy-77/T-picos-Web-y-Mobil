@@ -42,7 +42,8 @@ def pedido_falso(corregido=True):
 
 
 def producto_falso(id_, nombre, categoria="planta"):
-    return {"id": id_, "nombre": nombre, "categoria": categoria}
+    return {"id": id_, "nombre": nombre, "categoria": categoria, "tipo_planta": "exterior",
+            "precio_mxn": 100.0, "stock": 3}
 
 
 class PruebasFolio(TestCaseSimple):
@@ -303,6 +304,24 @@ class PruebasEndpoint(TestCase):
         folio = self.crear_pedido(CARACTERISTICAS)["folio"]
         datos = self.preguntar("¿por qué me salió ese resultado?", contexto={"ultimo_folio": folio}).json()
         self.assertEqual(datos["folio"], folio)
+
+    def test_preguntas_normales_del_negocio(self):
+        casos = [
+            ("que productos ofreces?", "buscar_producto", "Tenemos 20 productos"),
+            ("¿qué vendes?", "buscar_producto", "Tenemos 20 productos"),
+            ("Que tipos de plantas tienen?", "buscar_producto", "Manejamos 6 tipos de plantas"),
+            ("¿cuál es la planta más barata?", "buscar_producto", "Haworthia cebra ($55.00 MXN)"),
+            ("¿cuál es el producto más caro?", "buscar_producto", "Ficus lyrata (1.5 m) ($1450.00 MXN)"),
+            ("¿cuánto cuesta el aloe vera?", "buscar_producto", "$120.00 MXN, 25 en existencia"),
+            ("tienen plantas por menos de 100 pesos?", "buscar_producto", "Por 100 MXN o menos"),
+            ("¿cuánto cuesta el envío?", "info_envios", "se calculan en el formulario"),
+            ("¿cómo hago un pedido?", "recomendar_envio", "registra el pedido"),
+            ("¿aceptan tarjeta?", "no_se", "no tengo esa información"),
+        ]
+        for mensaje, intencion, fragmento in casos:
+            datos = self.preguntar(mensaje).json()
+            self.assertEqual(datos["intencion"], intencion, mensaje)
+            self.assertIn(fragmento, datos["respuesta"], mensaje)
 
     def test_busqueda_de_productos(self):
         datos = self.preguntar("¿tienen helechos?").json()

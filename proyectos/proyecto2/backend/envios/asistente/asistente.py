@@ -11,6 +11,7 @@ from .texto import extraer_folio
 # Bajo esta confianza respondo no_se; el valor lo elegí con validación cruzada.
 UMBRAL_CONFIANZA = 0.40
 MAX_PRODUCTOS = 5
+FORMULARIO = {"tipo": "abrir_formulario_envio", "endpoint": "/api/recomendar/"}
 
 PALABRAS_VACIAS = {
     "tienen", "tiene", "tengan", "venden", "vende", "hay", "busco", "buscar", "quiero", "quisiera",
@@ -23,6 +24,13 @@ PALABRAS_VACIAS = {
     "recomiendas", "recomienda", "recomiendan", "existencia", "existen", "hola", "tienes", "tenemos",
     "y", "o", "en", "a", "al", "es", "son", "quedan", "les", "se", "si", "sí", "tipo", "tipos",
     "manejan", "manejas", "dame", "dime", "favor", "porfa", "hola", "buenas", "grandes", "grande",
+    # Verbos y muletillas con los que se pregunta por el catálogo; no son nombres de producto.
+    "ofreces", "ofrecer", "ofreceme", "ofréceme", "vendes", "vender", "manejas", "puedes", "podrias", "podrías",
+    "ustedes", "usted", "tienda", "negocio", "clase", "clases", "variedad", "variedades", "mercancia", "mercancía",
+    "queda", "quedan", "todavia", "todavía", "aun", "aún", "tendras", "tendrás", "ocupo", "enseña", "lo",
+    "más", "mas", "menos", "barato", "barata", "baratos", "baratas", "caro", "cara", "caros", "caras",
+    "economico", "económico", "economica", "económica", "pesos", "cueste", "cuestan", "vale", "valen", "valor",
+    "como", "cómo", "esta", "está", "están", "hasta", "mxn", "algun", "algún", "ahora", "hoy", "cueste",
 }
 
 CATEGORIAS = ("planta", "maceta", "sustrato", "fertilizante")
@@ -88,6 +96,67 @@ def buscar_productos(mensaje, listar_productos):
         return plantas_primero(listar_productos("", categoria)), categoria, False
     orden = sorted(aciertos, key=lambda id_: (-aciertos[id_], productos[id_]["nombre"]))
     return [productos[id_] for id_ in orden], categoria, True
+
+
+NOMBRES_TIPO = {"suculenta": "suculentas", "interior_tropical": "de interior tropical", "exterior": "de exterior",
+                "frutal": "frutales", "hortaliza": "hortalizas", "helecho": "helechos"}
+
+
+def pregunta_por_tipos(mensaje):
+    return re.search(r"\b(tipos?|clases?|variedad(es)?) de plant", sin_acentos(mensaje)) is not None
+
+
+def texto_tipos(plantas):
+    grupos = {}
+    for planta in plantas:
+        grupos.setdefault(planta["tipo_planta"], []).append(planta["nombre"])
+    lista = "; ".join(f"{NOMBRES_TIPO[t]} ({', '.join(grupos[t])})" for t in NOMBRES_TIPO if t in grupos)
+    return f"Manejamos {len(grupos)} tipos de plantas: {lista}."
+
+
+def filtrar_por_precio(mensaje, productos):
+    """Atiende «lo más barato», «lo más caro» y «menos de N pesos»; devuelve (productos, texto) o None."""
+    pedido = sin_acentos(mensaje)
+    tope = re.search(r"(?:menos de|hasta|maximo|no mas de)\s*\$?\s*(\d+)", pedido)
+    if tope:
+        limite = int(tope.group(1))
+        elegidos = sorted((p for p in productos if p["precio_mxn"] <= limite), key=lambda p: p["precio_mxn"])
+        if not elegidos:
+            return [], f"No tengo nada de {limite} MXN o menos en esa búsqueda."
+        return elegidos, f"Por {limite} MXN o menos hay: {', '.join(con_precio(p) for p in elegidos)}."
+    barato = re.search(r"mas (barat|economic)|menor precio", pedido)
+    if not barato and not re.search(r"mas car|mayor precio", pedido):
+        return None
+    if not productos:
+        return None
+    elegido = (min if barato else max)(productos, key=lambda p: p["precio_mxn"])
+    return [elegido], f"Lo más {'barato' if barato else 'caro'} es {con_precio(elegido)}."
+
+
+def con_precio(producto):
+    return f"{producto['nombre']} (${producto['precio_mxn']:.2f} MXN)"
+
+
+def detalle(producto):
+    existencias = f"{producto['stock']} en existencia" if producto["stock"] else "agotado por ahora"
+    return f"{producto['nombre']}: ${producto['precio_mxn']:.2f} MXN, {existencias}"
+
+
+def responder_catalogo(mensaje, listar_productos):
+    productos, categoria, por_nombre = buscar_productos(mensaje, listar_productos)
+    if pregunta_por_tipos(mensaje) and categoria == "planta" and not por_nombre:
+        return {"respuesta": texto_tipos(productos), "productos": productos[:MAX_PRODUCTOS]}
+    if not productos:
+        return {"respuesta": "No encontré productos con esa búsqueda. Prueba con otro nombre o revisa el catálogo."}
+    por_precio = filtrar_por_precio(mensaje, productos)
+    if por_precio:
+        elegidos, texto = por_precio
+        return {"respuesta": texto, "productos": elegidos[:MAX_PRODUCTOS]}
+    texto = texto_catalogo(productos, categoria, por_nombre)
+    # Con pocos resultados contesto precio y existencias, que es lo que suelen querer saber.
+    if por_nombre and len(productos) <= MAX_PRODUCTOS:
+        texto += " " + "; ".join(detalle(p) for p in productos) + "."
+    return {"respuesta": texto, "productos": productos[:MAX_PRODUCTOS]}
 
 
 def texto_catalogo(productos, categoria, por_nombre):
@@ -229,18 +298,22 @@ def responder(mensaje, contexto, buscar_pedido, listar_productos, clasificador=N
     elif nombre in ("rastreo_folio", "explicar_recomendacion"):
         datos.update(responder_folio(nombre, mensaje, contexto, buscar_pedido))
     elif nombre == "buscar_producto":
-        productos, categoria, por_nombre = buscar_productos(mensaje, listar_productos)
-        if productos:
-            datos["respuesta"] = texto_catalogo(productos, categoria, por_nombre)
-            datos["productos"] = productos[:MAX_PRODUCTOS]
-        else:
-            datos["respuesta"] = "No encontré productos con esa búsqueda. Prueba con otro nombre o revisa el catálogo."
+        datos.update(responder_catalogo(mensaje, listar_productos))
     elif nombre == "recomendar_envio":
-        datos["respuesta"] = ("El tipo de envío lo decide el recomendador del vivero con los datos de tu planta "
-                              "y del destino; yo no lo elijo. Abre el formulario de nuevo envío para calcularlo.")
-        datos["accion"] = {"tipo": "abrir_formulario_envio", "endpoint": "/api/recomendar/"}
+        if re.search(r"\b(pedido|compr|orden)", sin_acentos(mensaje)):
+            datos["respuesta"] = ("Para pedir: elige la planta en el catálogo, toca «Calcular envío», llena los datos "
+                                  "del destino y registra el pedido; te damos un folio para consultarlo.")
+        else:
+            datos["respuesta"] = ("El tipo de envío lo decide el recomendador del vivero con los datos de tu planta "
+                                  "y del destino; yo no lo elijo. Abre el formulario de nuevo envío para calcularlo.")
+        datos["accion"] = FORMULARIO
     elif nombre == "info_envios":
         datos["respuesta"] = texto_envios(mensaje)
+        # El costo y el tiempo exactos salen del recomendador, no de la descripción de cada envío.
+        if re.search(r"cuest|precio|cobran|sale|tarda|tiempo|dias|llega|domicilio|casa", sin_acentos(mensaje)):
+            datos["respuesta"] = ("El costo y los días dependen de tu planta y del destino; se calculan en el "
+                                  "formulario de envío. " + datos["respuesta"])
+            datos["accion"] = FORMULARIO
     else:
         datos["intencion"] = "no_se"
         datos["respuesta"] = f"No estoy seguro de haberte entendido o no tengo esa información. {MENU}"

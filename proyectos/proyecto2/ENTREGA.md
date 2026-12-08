@@ -13,26 +13,27 @@ El asistente es un **clasificador de intenciones** que entrené yo: lee el texto
 
 ## 2. Dataset y métricas reales
 
-- `ml/datos/asistente_intenciones.csv`: **1 016 frases escritas a mano** (no generadas por plantillas), con variedad: formales e informales, con y sin acentos, con faltas, con y sin folio (103 llevan folio en distintos formatos) y con frases cortas de una palabra. Los folios se cambian por un token antes de vectorizar (`envios/asistente/texto.py`, misma función en entrenamiento y servidor).
-- Clases: buscar_producto 186, no_se 173 (17 %), rastreo_folio 132, explicar_recomendacion 127, info_envios 121, recomendar_envio 111, saludo 87, despedida_gracias 79.
+- `ml/datos/asistente_intenciones.csv`: **1 155 frases** (1 016 escritas a mano en la primera entrega y 139 añadidas al probar la app; ninguna generada por plantillas), con variedad: formales e informales, con y sin acentos, con faltas, con y sin folio (89 llevan un folio que el servidor reconoce, en distintos formatos) y con frases cortas de una palabra. Los folios se cambian por un token antes de vectorizar (`envios/asistente/texto.py`, misma función en entrenamiento y servidor).
+- Clases: buscar_producto 271, no_se 190 (16 %), info_envios 146, rastreo_folio 132, explicar_recomendacion 127, recomendar_envio 123, saludo 87, despedida_gracias 79.
 - **Cómo creció el corpus.** La primera versión tenía 500 frases. Al probar la app, «¿qué plantas hay en el vivero?» no se contestaba bien, por dos causas: el clasificador la reconocía con poca confianza (0.49) y «¿qué hay en el vivero?» caía en otra intención (0.35), y además la búsqueda trataba «vivero» como si fuera un producto. Amplié el corpus a 1 016 frases (más preguntas generales de catálogo, por categoría, por precio y existencia; más rastreo y explicación con distintos folios; y mucho más `no_se`: temas ajenos, cosas del vivero que el sistema no tiene como pagos, horarios o cancelaciones, preguntas de cuidado de plantas, intentos de abuso y ruido) y arreglé la búsqueda del asistente (ver `buscar_productos` en `envios/asistente/asistente.py`).
+- **Segunda ampliación: preguntas normales del negocio.** «¿qué productos ofreces?» se clasificaba bien, pero la búsqueda trataba «ofreces» como nombre de producto y no encontraba nada; «¿qué tipos de plantas tienen?» solo listaba nombres, y las preguntas de precio no decían el precio. Corregí las respuestas (`responder_catalogo` en `envios/asistente/asistente.py`: tipos de plantas, precio y existencias, lo más barato o caro, «menos de N pesos», cómo hacer un pedido y costo o tiempo de envío) y añadí 139 frases: oferta general, tipos, precio, existencias, presupuesto, entregas, cómo pedir y preguntas sin datos en el sistema (horarios, pagos, cuidados), que van a `no_se`. En 24 preguntas de negocio apartadas antes de ampliar, el clasificador pasó de 9 a 23 aciertos; como se escribieron junto con el corpus nuevo, esa cifra es optimista.
 - Modelo (`ml/entrenar_asistente.py`): `FeatureUnion` de `TfidfVectorizer` de palabras (1-2 gramas) y de caracteres (2-4) + `LogisticRegression(C=10)`. No cambié el modelo ni sus parámetros en esta ampliación; `C=10` y los n-gramas de caracteres se habían elegido antes con validación cruzada (con el corpus de 500 frases).
-- **Partición 75/25** (`stratify`, `random_state=42`; 762 de entrenamiento, 254 de prueba): **exactitud 0.906** (con 500 frases era 0.848).
+- **Partición 75/25** (`stratify`, `random_state=42`; 866 de entrenamiento, 289 de prueba): **exactitud 0.886** (con 1 016 frases era 0.906 y con 500, 0.848; cada partición es distinta, así que no son comparables una a una).
 
 | Intención | Precisión | Recall | F1 | Soporte |
 |---|---|---|---|---|
-| buscar_producto | 0.90 | 0.93 | 0.91 | 46 |
-| despedida_gracias | 1.00 | 0.65 | 0.79 | 20 |
-| explicar_recomendacion | 1.00 | 1.00 | 1.00 | 32 |
-| info_envios | 0.97 | 0.97 | 0.97 | 30 |
-| no_se | 0.76 | 0.91 | 0.83 | 43 |
-| rastreo_folio | 0.97 | 0.94 | 0.95 | 33 |
-| recomendar_envio | 0.93 | 0.89 | 0.91 | 28 |
-| saludo | 0.86 | 0.82 | 0.84 | 22 |
+| buscar_producto | 0.84 | 0.99 | 0.91 | 68 |
+| despedida_gracias | 0.94 | 0.85 | 0.89 | 20 |
+| explicar_recomendacion | 1.00 | 0.94 | 0.97 | 32 |
+| info_envios | 0.86 | 0.89 | 0.88 | 36 |
+| no_se | 0.83 | 0.74 | 0.79 | 47 |
+| rastreo_folio | 0.94 | 0.94 | 0.94 | 33 |
+| recomendar_envio | 0.90 | 0.87 | 0.89 | 31 |
+| saludo | 0.89 | 0.77 | 0.83 | 22 |
 
-- **89 frases nuevas** (`ml/datos/asistente_prueba.csv`, ninguna repetida en el dataset; antes eran 42): exactitud **0.955** con el modelo final (0.944 con el modelo entrenado solo con el 75 %). Errores del modelo final: «explícame la teoría de la relatividad» → explicar_recomendacion (0.43); «¿qué planta me sirve para un lugar sin sol?» → recomendar_envio (0.43); «¿qué servicios me ofreces?» → no_se (0.32, bajo el umbral); «quiero cambiar mi pedido de fecha» → rastreo_folio (0.73).
-- **Lectura honesta.** Las 89 frases las escribí yo, así que pueden compartir mi estilo con el dataset, y son pocas (un acierto mueve 1.1 puntos); la cifra más prudente es la de la partición, cerca de 0.91. Lo más débil es `despedida_gracias` (recall 0.65, se confunde con saludo y con `no_se` en frases muy cortas como «ok») y la precisión de `no_se` (0.76), que absorbe frases que el modelo no reconoce: es el error que prefiero, porque el asistente responde que no sabe en vez de inventar.
-- **Generalización de la pregunta que falló.** «¿qué plantas hay en el vivero?» ya está en el entrenamiento, así que no prueba nada por sí sola. Con redacciones que no están en el corpus («¿qué clase de plantas venden en el vivero?», «¿hay muchas plantas en el vivero?», «¿qué plantitas manejan?», «¿me dices qué plantas tienes?», «¿con qué productos cuenta el vivero?», «¿qué hay para comprar?», «¿venden cosas para jardín?») el clasificador dio `buscar_producto` en las siete, con confianza de 0.67 a 0.99.
+- **89 frases nuevas** (`ml/datos/asistente_prueba.csv`, ninguna repetida en el dataset; antes eran 42): exactitud **0.966** con el modelo final (0.944 con el modelo entrenado solo con el 75 %). Errores del modelo final: «¿qué planta me sirve para un lugar sin sol?» → recomendar_envio (0.46); «¿qué servicios me ofreces?» → buscar_producto (0.68); «quiero cambiar mi pedido de fecha» → rastreo_folio (0.70).
+- **Lectura honesta.** Las 89 frases las escribí yo, así que pueden compartir mi estilo con el dataset, y son pocas (un acierto mueve 1.1 puntos); la cifra más prudente es la de la partición, cerca de 0.89. Lo más débil es `no_se` (recall 0.74) y `saludo` (recall 0.77): al haber muchas más preguntas de catálogo y de envíos, parte de lo ajeno cae ahora en esas intenciones.
+- **Generalización de la pregunta que falló.** «¿qué plantas hay en el vivero?» ya está en el entrenamiento, así que no prueba nada por sí sola. Con redacciones que no están en el corpus («¿qué clase de plantas venden en el vivero?», «¿hay muchas plantas en el vivero?», «¿qué plantitas manejan?», «¿me dices qué plantas tienes?», «¿con qué productos cuenta el vivero?», «¿qué hay para comprar?», «¿venden cosas para jardín?») el clasificador dio `buscar_producto` en las siete, con confianza de 0.94 a 0.99.
 
 ## 3. Umbral de confianza: 0.40
 
@@ -40,12 +41,12 @@ Bajo el umbral, la pregunta se contesta como `no_se`. Medido con validación cru
 
 | Umbral | Responde (validación cruzada) | Acierto de lo que responde | Responde (89 frases) | Acierto de lo que responde | Exactitud final (89 frases) |
 |---|---|---|---|---|---|
-| 0.30 | 99.7 % | 86.3 % | 98.9 % | 95.5 % | 95.5 % |
-| **0.40** | 93.8 % | 89.1 % | 96.6 % | 96.5 % | 95.5 % |
-| 0.50 | 86.6 % | 92.6 % | 93.3 % | 98.8 % | 95.5 % |
-| 0.60 | 77.3 % | 94.9 % | 88.8 % | 98.7 % | 91.0 % |
+| 0.30 | 98.8 % | 86.4 % | 100 % | 96.6 % | 96.6 % |
+| **0.40** | 93.4 % | 89.2 % | 97.8 % | 96.6 % | 96.6 % |
+| 0.50 | 85.0 % | 91.7 % | 93.3 % | 97.6 % | 94.4 % |
+| 0.60 | 76.3 % | 93.9 % | 85.4 % | 97.4 % | 88.8 % |
 
-Mantuve **0.40**: con el corpus nuevo sigue siendo un punto medio razonable (responde 94 % de las preguntas con 89 % de acierto en validación cruzada) y a 0.60 la exactitud final ya baja porque se rechazan preguntas válidas. Está en `UMBRAL_CONFIANZA` de `backend/envios/asistente/asistente.py`.
+Mantuve **0.40**: con el corpus nuevo sigue siendo un punto medio razonable (responde 93 % de las preguntas con 89 % de acierto en validación cruzada) y desde 0.50 la exactitud final ya baja porque se rechazan preguntas válidas. Está en `UMBRAL_CONFIANZA` de `backend/envios/asistente/asistente.py`.
 
 ## 4. Pruebas reales del endpoint
 
@@ -53,20 +54,20 @@ Resultados reales de `curl` con el servidor corriendo (`python manage.py runserv
 
 | Mensaje | Intención (confianza) | Respuesta |
 |---|---|---|
-| hola, buenas tardes | saludo (0.996) | ¡Hola! Soy el asistente del vivero. Puedo rastrear tu pedido con su folio, explicarte por qué te salió un envío, buscar productos del catálogo y contarte cómo son los tipos de envío. |
-| ¿cómo va mi pedido viv-20261123-0001? | rastreo_folio (0.998) | Encontré el pedido VIV-20261123-0001, registrado el 2026-11-23. Va en envío térmico: caja de unicel con gel térmico, 3 día(s) estimados, costo estimado 442.00 MXN. El sistema guarda el pedido, pero no tiene seguimiento de paquetería. |
-| ¿por qué me salió ese envío en el pedido VIV-20261123-0001? | explicar_recomendacion (0.98) | Tu pedido VIV-20261123-0001 salió en envío térmico. El modelo prefería humedad, pero las reglas del vivero lo descartaron porque la planta mide 150.0 cm y el empaque admite hasta 120 cm. Por eso se pasó al siguiente envío posible; el modelo le daba una confianza de 1%. Lo calculó el modelo Árbol de decisión. Riego: Regar 24 h antes de empacar; al llegar, rociar las hojas y regar si el sustrato está seco. |
-| ¿tienen helechos? | buscar_producto (0.964) | Encontré 1 producto(s) del catálogo. (`productos`: Helecho de Boston) |
+| hola, buenas tardes | saludo (0.998) | ¡Hola! Soy el asistente del vivero. Puedo rastrear tu pedido con su folio, explicarte por qué te salió un envío, buscar productos del catálogo y contarte cómo son los tipos de envío. |
+| ¿cómo va mi pedido viv-20261123-0001? | rastreo_folio (0.999) | Encontré el pedido VIV-20261123-0001, registrado el 2026-11-23. Va en envío térmico: caja de unicel con gel térmico, 3 día(s) estimados, costo estimado 442.00 MXN. El sistema guarda el pedido, pero no tiene seguimiento de paquetería. |
+| ¿por qué me salió ese envío en el pedido VIV-20261123-0001? | explicar_recomendacion (0.995) | Tu pedido VIV-20261123-0001 salió en envío térmico. El modelo prefería humedad, pero las reglas del vivero lo descartaron porque la planta mide 150.0 cm y el empaque admite hasta 120 cm. Por eso se pasó al siguiente envío posible; el modelo le daba una confianza de 1%. Lo calculó el modelo Árbol de decisión. Riego: Regar 24 h antes de empacar; al llegar, rociar las hojas y regar si el sustrato está seco. |
+| ¿tienen helechos? | buscar_producto (0.952) | Encontré 1 producto(s) del catálogo. Helecho de Boston: $230.00 MXN, 18 en existencia. (`productos`: Helecho de Boston) |
 | ¿que plantas hay en el vivero? | buscar_producto (0.993) | Tenemos 14 plantas en el catálogo: Aguacate Hass injertado, Aloe vera, Calathea orbifolia, Charola de lechuga romana, Charola de plántulas de jitomate, Echeveria elegans, Ficus lyrata (1.5 m), Haworthia cebra, Helecho de Boston, Lavanda, Limonero enano, Monstera deliciosa, Pothos dorado, Rosal miniatura a raíz desnuda. Te muestro 5 aquí; el resto está en el catálogo. |
-| ¿qué hay en el vivero? | buscar_producto (0.934) | Tenemos 20 productos en el catálogo: 14 plantas, 2 macetas, 2 sustratos, 2 fertilizantes. Pregúntame por una categoría o por un nombre. Te muestro 5 aquí; el resto está en el catálogo. |
-| ¿qué envío me recomiendas para mandar un cactus? | recomendar_envio (0.989) | El tipo de envío lo decide el recomendador del vivero con los datos de tu planta y del destino; yo no lo elijo. Abre el formulario de nuevo envío para calcularlo. (`accion`: abrir_formulario_envio) |
-| ¿qué diferencia hay entre protegido y humedad? | info_envios (0.949) | Protegido: caja reforzada con relleno y tutor para el tallo, para plantas frágiles o altas. Límites: temperatura mínima de destino: 0 °C; temperatura máxima de destino: 38 °C. Humedad: bolsa con sustrato húmedo o musgo dentro de caja ventilada, para raíz desnuda, helechos y tropicales. Límites: temperatura mínima de destino: 3 °C; plantas de hasta 120 cm. |
-| ¿cuál es la capital de Francia? | no_se (0.91) | No estoy seguro de haberte entendido o no tengo esa información. Puedo rastrear tu pedido con su folio, explicarte por qué te salió un envío, buscar productos del catálogo y contarte cómo son los tipos de envío. |
-| estado del pedido VIV-20200101-0001 | rastreo_folio (0.979) | No encontré un pedido con el folio VIV-20200101-0001. Revisa que esté completo. |
+| ¿qué hay en el vivero? | buscar_producto (0.939) | Tenemos 20 productos en el catálogo: 14 plantas, 2 macetas, 2 sustratos, 2 fertilizantes. Pregúntame por una categoría o por un nombre. Te muestro 5 aquí; el resto está en el catálogo. |
+| ¿qué envío me recomiendas para mandar un cactus? | recomendar_envio (0.995) | El tipo de envío lo decide el recomendador del vivero con los datos de tu planta y del destino; yo no lo elijo. Abre el formulario de nuevo envío para calcularlo. (`accion`: abrir_formulario_envio) |
+| ¿qué diferencia hay entre protegido y humedad? | info_envios (0.959) | Protegido: caja reforzada con relleno y tutor para el tallo, para plantas frágiles o altas. Límites: temperatura mínima de destino: 0 °C; temperatura máxima de destino: 38 °C. Humedad: bolsa con sustrato húmedo o musgo dentro de caja ventilada, para raíz desnuda, helechos y tropicales. Límites: temperatura mínima de destino: 3 °C; plantas de hasta 120 cm. |
+| ¿cuál es la capital de Francia? | no_se (0.948) | No estoy seguro de haberte entendido o no tengo esa información. Puedo rastrear tu pedido con su folio, explicarte por qué te salió un envío, buscar productos del catálogo y contarte cómo son los tipos de envío. |
+| estado del pedido VIV-20200101-0001 | rastreo_folio (0.992) | No encontré un pedido con el folio VIV-20200101-0001. Revisa que esté completo. |
 
 Errores: mensaje vacío → 400 `{"error": "falta el mensaje", "campos": ["mensaje"]}`; `GET /api/asistente/` → 405 `{"error": "método no permitido; usa POST"}`.
 
-Pruebas automáticas: `python manage.py test` → 82 pruebas (40 del Proyecto 1 + 42 del asistente); `flutter test` → 22 (15 + 7 del chat); `flutter analyze` sin problemas.
+Pruebas automáticas: `python manage.py test` → 83 pruebas (40 del Proyecto 1 + 43 del asistente); `flutter test` → 22 (15 + 7 del chat); `flutter analyze` sin problemas.
 
 ## 5. Capturas del chat
 

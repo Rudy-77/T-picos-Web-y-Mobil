@@ -32,7 +32,7 @@ proyecto2/
     resultados_comparacion.txt  salida de la última comparación
     entrenar_asistente.py   entrena el clasificador de intenciones del asistente
     probar_asistente.py     prueba el modelo del asistente con frases nuevas
-    datos/asistente_intenciones.csv  1 016 frases (texto, intencion, nota)
+    datos/asistente_intenciones.csv  1 155 frases (texto, intencion, nota)
     datos/asistente_prueba.csv       89 frases nuevas solo para medir
     datos/envios_vivero.csv 9 000 filas generadas
     ejemplos/caso_correccion.json  caso reproducible de corrección por reglas
@@ -131,7 +131,7 @@ python manage.py runserver 127.0.0.1:8000
 
 `db.sqlite3` ya viene con las tablas y los 20 productos de prueba; `cargar_datos_prueba` se puede ejecutar varias veces sin duplicar. Para empezar de cero, borra `db.sqlite3` y repite los dos primeros comandos.
 
-Pruebas automáticas (82: las 40 del Proyecto 1 más 42 del asistente: folios, clasificador, respuestas por intención y endpoint):
+Pruebas automáticas (83: las 40 del Proyecto 1 más 43 del asistente: folios, clasificador, respuestas por intención y endpoint):
 
 ```bash
 python manage.py test
@@ -245,7 +245,7 @@ Un **clasificador de intenciones** que entrené yo (TF-IDF de palabras y de cara
 
 ### Entrenar el asistente (fuera de Django)
 
-El dataset es `ml/datos/asistente_intenciones.csv` (1 016 frases escritas a mano, columnas `texto,intencion,nota`). Aparte hay `ml/datos/asistente_prueba.csv` con 89 frases nuevas que nunca se usan para entrenar. Desde `proyectos/proyecto2/`, con el entorno activado:
+El dataset es `ml/datos/asistente_intenciones.csv` (1 155 frases, columnas `texto,intencion,nota`). Aparte hay `ml/datos/asistente_prueba.csv` con 89 frases nuevas que nunca se usan para entrenar. Desde `proyectos/proyecto2/`, con el entorno activado:
 
 ```bash
 python ml/entrenar_asistente.py
@@ -296,7 +296,7 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 - El folio se ordena como texto: funciona hasta 9 999 pedidos por día.
 - Si se pierde la respuesta de un `POST /api/pedidos/` y el usuario pulsa "Reintentar", podría registrarse un pedido duplicado (no hay llave de idempotencia).
 - Las fuentes (Barlow Condensed y Barlow, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.
-- El asistente se entrenó con 1 016 frases escritas por mí; lo que no se parezca a ellas puede clasificarse mal o caer en `no_se`. Las 89 frases de prueba también las escribí yo, por lo que su exactitud es optimista.
+- El asistente se entrenó con 1 155 frases; lo que no se parezca a ellas puede clasificarse mal o caer en `no_se`. Las 89 frases de prueba también las escribí yo, por lo que su exactitud es optimista.
 - La búsqueda de productos usa `icontains` de SQLite, que no ignora acentos: «citricos» sin acento no encuentra «Cítrico injertado».
 - El sistema guarda pedidos pero no tiene seguimiento de paquetería: «rastreo» devuelve lo registrado, no la ubicación de un paquete.
 - Los folios son consecutivos (adivinables) y `GET /api/pedidos/<folio>/` devuelve el pedido completo, incluidas las entradas. El asistente muestra solo un resumen, pero eso no es control de acceso. Es una limitación heredada del Proyecto 1 que no se corrigió.
