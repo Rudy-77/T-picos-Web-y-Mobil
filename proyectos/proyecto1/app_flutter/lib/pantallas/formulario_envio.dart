@@ -85,44 +85,54 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _seccion('La planta'),
-              _opciones('Tipo de planta', tiposPlanta, _c.tipoPlanta, (v) => _c.tipoPlanta = v),
-              _numero('Altura (cm)', _c.alturaCm, (v) => _c.alturaCm = v),
-              _campoDiametro(),
-              _entero('Cantidad de plantas', _c.cantidadPlantas, (v) => _c.cantidadPlantas = v),
-              _numero('Peso total (kg)', _c.pesoKg, (v) => _c.pesoKg = v),
-              _numero(
-                'Valor declarado (MXN)',
-                _c.valorDeclaradoMxn,
-                (v) => _c.valorDeclaradoMxn = v,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Frágil'),
-                value: _c.fragil,
-                onChanged: (v) => setState(() => _c.fragil = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Raíz desnuda (sin maceta ni tierra)'),
-                subtitle: const Text('Al activarlo, el diámetro de maceta queda en 0'),
-                value: _c.raizDesnuda,
-                onChanged: _cambiarRaizDesnuda,
-              ),
-              _seccion('El trayecto'),
-              _numero('Distancia (km)', _c.distanciaKm, (v) => _c.distanciaKm = v),
-              _entero('Días en tránsito', _c.diasEnTransito, (v) => _c.diasEnTransito = v),
-              _numero(
-                'Temperatura en el destino (°C)',
-                _c.temperaturaDestinoC,
-                (v) => _c.temperaturaDestinoC = v,
-                permiteNegativo: true,
-              ),
-              _opciones('Época del año', epocas, _c.epoca, (v) => _c.epoca = v),
-              _opciones('Zona de destino', zonasDestino, _c.zonaDestino, (v) => _c.zonaDestino = v),
-              _opciones('Prioridad', prioridades, _c.prioridad, (v) => _c.prioridad = v),
-              _seccion('Modelo de IA'),
-              _selectorModelo(),
+              _grupo('La planta', [
+                _cuadricula([
+                  _opciones('Tipo de planta', tiposPlanta, _c.tipoPlanta, (v) => _c.tipoPlanta = v),
+                  _numero('Altura (cm)', _c.alturaCm, (v) => _c.alturaCm = v),
+                  _campoDiametro(),
+                  _entero('Cantidad de plantas', _c.cantidadPlantas, (v) => _c.cantidadPlantas = v),
+                  _numero('Peso total (kg)', _c.pesoKg, (v) => _c.pesoKg = v),
+                  _numero(
+                    'Valor declarado (MXN)',
+                    _c.valorDeclaradoMxn,
+                    (v) => _c.valorDeclaradoMxn = v,
+                  ),
+                ]),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Frágil'),
+                  value: _c.fragil,
+                  onChanged: (v) => setState(() => _c.fragil = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Raíz desnuda (sin maceta ni tierra)'),
+                  subtitle: const Text('Al activarlo, el diámetro de maceta queda en 0'),
+                  value: _c.raizDesnuda,
+                  onChanged: _cambiarRaizDesnuda,
+                ),
+              ]),
+              _grupo('El trayecto', [
+                _cuadricula([
+                  _numero('Distancia (km)', _c.distanciaKm, (v) => _c.distanciaKm = v),
+                  _entero('Días en tránsito', _c.diasEnTransito, (v) => _c.diasEnTransito = v),
+                  _numero(
+                    'Temperatura en el destino (°C)',
+                    _c.temperaturaDestinoC,
+                    (v) => _c.temperaturaDestinoC = v,
+                    permiteNegativo: true,
+                  ),
+                  _opciones('Época del año', epocas, _c.epoca, (v) => _c.epoca = v),
+                  _opciones(
+                    'Zona de destino',
+                    zonasDestino,
+                    _c.zonaDestino,
+                    (v) => _c.zonaDestino = v,
+                  ),
+                  _opciones('Prioridad', prioridades, _c.prioridad, (v) => _c.prioridad = v),
+                ]),
+              ]),
+              _grupo('Modelo de IA', [_selectorModelo()]),
               const SizedBox(height: 20),
               Presionable(
                 child: FilledButton.icon(
@@ -138,7 +148,26 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
     );
   }
 
-  Widget _seccion(String titulo) => TituloSeccion(titulo);
+  Widget _grupo(String titulo, List<Widget> hijos) => Card(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [TituloSeccion(titulo), ...hijos],
+      ),
+    ),
+  );
+
+  // Dos columnas cuando hay espacio; una en celular.
+  Widget _cuadricula(List<Widget> campos) => LayoutBuilder(
+    builder: (context, medidas) {
+      final ancho = medidas.maxWidth >= 560 ? (medidas.maxWidth - 12) / 2 : medidas.maxWidth;
+      return Wrap(
+        spacing: 12,
+        children: [for (final campo in campos) SizedBox(width: ancho, child: campo)],
+      );
+    },
+  );
 
   // Si la lista no llega, se sigue con el árbol y se avisa; no se bloquea el formulario.
   Widget _selectorModelo() => FutureBuilder<List<ModeloIA>>(
@@ -237,6 +266,7 @@ class _PantallaFormularioEnvioState extends State<PantallaFormularioEnvio> {
       padding: const EdgeInsets.only(bottom: 12),
       child: DropdownButtonFormField<String>(
         initialValue: inicial,
+        isExpanded: true,
         decoration: InputDecoration(labelText: etiqueta),
         items: [
           for (final opcion in opciones.entries)

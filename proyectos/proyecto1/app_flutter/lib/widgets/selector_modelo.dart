@@ -41,8 +41,21 @@ class SelectorModelo extends StatelessWidget {
           onSelectionChanged: (valores) => alCambiar(valores.first),
         ),
         const SizedBox(height: 8),
-        Text(elegido.nombre, style: tema.textTheme.titleSmall),
-        Text(elegido.descripcion, style: TextStyle(color: tema.colorScheme.onSurfaceVariant)),
+        // Explica el botón elegido.
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: tema.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(elegido.nombre, style: tema.textTheme.titleSmall),
+              Text(elegido.descripcion),
+            ],
+          ),
+        ),
         if (noListos.isNotEmpty)
           Text(
             'No disponible en el servidor: ${noListos.join(', ')}',
