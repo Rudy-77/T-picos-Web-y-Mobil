@@ -66,6 +66,8 @@ Respuesta real del servidor (resumida, campo `resultado`):
 
 **Lectura honesta.** La alternativa elegida tiene solo 1.3 % de confianza: el árbol tiene hojas casi puras y las demás clases solo reciben lo que deja el ruido. Por eso `termico` gana a `protegido` por muy poco, aunque agronómicamente un ficus alto también cabría en caja protegida. El sistema no lo oculta: muestra la confianza baja y la corrección, que es justo la información que el usuario necesita para decidir.
 
+**Con los otros modelos.** El mismo caso, con `"modelo": "bosque"` o `"red"`, también se corrige. Ambos prefieren `humedad` (61.3 % y 50.5 %) y, cuando las reglas la descartan, eligen `protegido` con 32.1 % y 41 %. Reparten la probabilidad entre las clases más que el árbol, así que la alternativa tiene una confianza menos baja. Que `protegido` sea mejor envío que `termico` para este ficus es una lectura agronómica, no algo que el dataset permita medir.
+
 **Cómo reproducirlo:**
 - Con `curl`, con el comando de arriba.
 - En la app: catálogo → buscar "ficus" → *Ficus lyrata (1.5 m)* → "Calcular envío" → distancia 320, días en tránsito 3 → "Recomendar envío". (El producto del catálogo es frágil y la época se precarga según el mes; con esos cambios la respuesta probada también fue `termico` corregido, 1.3 %.)
@@ -73,18 +75,77 @@ Respuesta real del servidor (resumida, campo `resultado`):
 
 **Caso extremo: ninguna opción es válida.** Raíz desnuda, −3 °C, 6 días y 100 MXN: `estandar` (raíz desnuda y frío), `protegido` (frío), `humedad` (frío) y `termico` (más de 5 días y valor bajo) quedan descartados. La respuesta usa `termico` como respaldo con `sin_opcion_valida: true`, confianza 0 y el motivo "ningún envío cumple las reglas; se usa termico como respaldo y conviene revisar el pedido con el encargado del vivero" (prueba `test_sin_opcion_valida_usa_respaldo_termico`).
 
-## 4. Guion de capturas
+## 4. Comparación de algoritmos
+
+Los tres modelos usan los mismos datos, la misma partición 80/20 estratificada y los hiperparámetros de `ml/entrenar_modelo.py`:
+
+- **Árbol:** `max_depth=8`, `min_samples_leaf=5`.
+- **Random Forest:** 200 árboles, `min_samples_leaf=5`.
+- **Red MLP:** capas (64, 32), `early_stopping`, numéricas escaladas.
+
+Salida completa en [ml/resultados_comparacion.txt](ml/resultados_comparacion.txt); se reproduce con `python ml/comparar_modelos.py`.
+
+| | Árbol | Random Forest | Red MLP |
+|---|---|---|---|
+| Exactitud (prueba, 1 800 filas) | 91.8 % | 92.9 % | 90.8 % |
+| F1 macro (prueba) | 0.895 | 0.903 | 0.880 |
+| Recall `termico` (prueba) | 0.746 | 0.694 | 0.688 |
+| Exactitud, validación cruzada 5 pliegues | 0.906 ± 0.006 | 0.920 ± 0.007 | 0.904 ± 0.009 |
+| F1 macro, validación cruzada | 0.882 ± 0.011 | 0.897 ± 0.007 | 0.879 ± 0.011 |
+| Recall `termico`, validación cruzada | 0.726 ± 0.060 | 0.699 ± 0.020 | 0.711 ± 0.034 |
+| Entrenamiento (7 200 filas) | 24 ms | 812 ms | 322 ms |
+| Una predicción | 0.7 ms | 3.5 ms | 0.8 ms |
+| Tamaño del `.joblib` | 0.02 MB | 4.49 MB | 0.11 MB |
+| Propone un envío prohibido (9 000 filas) | 931 | 852 | 854 |
+
+**Cómo leerlo.** Comparo cada modelo contra el árbol en los mismos 5 pliegues de la validación cruzada:
+
+- **Exactitud del bosque:** +1.3 puntos (± 0.1), mejor en los 5 pliegues. Es una ventaja pequeña, pero consistente.
+- **Exactitud de la red:** −0.3 ± 0.6 puntos, mejor en 2 de 5 pliegues. No se distingue del árbol.
+- **Recall de `termico`:** en la partición de prueba el árbol parecía mejor, pero esa cifra sale de solo 173 filas. En la validación cruzada las diferencias (−0.028 ± 0.045 el bosque y −0.015 ± 0.064 la red) caen dentro de la variación entre pliegues. **No hay ganador demostrable** en la clase minoritaria.
+- **Envíos prohibidos:** el bosque y la red los proponen alrededor de 8 % menos veces. Eso significa menos correcciones, no un resultado final distinto, porque las reglas corrigen igual a los tres.
+- **Límite principal:** el dataset es sintético y sus etiquetas vienen de un etiquetador determinista con 5 % de ruido. Ganar 1.3 puntos significa aprender un poco mejor *ese* criterio, no recomendar mejor en un vivero real.
+
+**Modelo predeterminado: árbol de decisión.** [COMPLETAR: confirma o cambia] Lo que sostienen los números: el bosque tiene la única ventaja consistente (+1.3 puntos), a cambio de un archivo unas 200 veces más grande y predicciones unas 5 veces más lentas. El árbol se puede explicar regla por regla (`export_text`) y es el modelo del caso de corrección documentado arriba. La red no aporta una mejora medible.
+
+## 5. Arquitectura: monolito o microservicios
+
+**Lo que hay.** Un solo proceso Django con una base SQLite. El backend no llama a otros servicios por HTTP y no hay archivos de despliegue para varios servicios. La app Flutter habla con una sola URL base. Los tres modelos viven en el mismo proceso y cada uno se carga la primera vez que se pide.
+
+**Mediciones.** Proceso nuevo por modelo, cliente de pruebas de Django, 200 peticiones `POST /api/recomendar/` después de la primera:
+
+| Modelo | Carga del `.joblib` | Memoria pico del proceso | Mediana / p95 por recomendación |
+|---|---|---|---|
+| Árbol | 482 ms | 203 MB | 1.09 / 1.44 ms |
+| Random Forest | 492 ms | 243 MB | 3.54 / 3.79 ms |
+| Red MLP | 411 ms | 199 MB | 1.11 / 1.28 ms |
+
+- La carga incluye importar scikit-learn por primera vez. La memoria es la del proceso completo, que ya ocupa 113 MB con Django y pandas antes de cargar un modelo.
+- Si falta el archivo de un modelo (probado sin `modelo_red.joblib`): el catálogo y los otros dos modelos siguen respondiendo 200, y ese modelo responde 503 en JSON sin registrar ningún pedido.
+
+**Por qué monolito.** Una recomendación tarda milisegundos dentro del proceso y el modelo más grande pesa 4.49 MB. Separar el recomendador en otro servicio agregaría una llamada de red, otro proceso y otro despliegue, y hoy no hay un problema de tamaño ni de tiempo que lo justifique (esto es una inferencia; no lo medí). [COMPLETAR: razón del curso o del equipo, si aplica]
+
+**Límites.**
+
+- Si el proceso cae, cae todo: catálogo, pedidos y modelos.
+- El catálogo y los modelos escalan juntos.
+- Cada proceso adicional (por ejemplo, varios *workers*) carga sus propios modelos.
+- No medí carga concurrente ni la latencia real por HTTP.
+- Convendría separar el recomendador si [COMPLETAR: por ejemplo, modelos de cientos de MB, reentrenar y desplegar el modelo sin tocar el resto, u otros sistemas que consuman las recomendaciones].
+
+## 6. Guion de capturas
 
 Con el backend en `127.0.0.1:8000` y la app en Chrome (`flutter run -d chrome`):
 
-1. **Catálogo:** la lista con los 20 productos (plantas, macetas, sustratos, fertilizantes).
-2. **Búsqueda:** escribir "ficus" y mostrar el resultado.
-3. **Detalle:** *Ficus lyrata (1.5 m)* con precio, existencias y datos físicos.
-4. **Entradas:** el formulario precargado (150 cm, maceta 32 cm, frágil) después de cambiar distancia a 320 y días a 3.
-5. **Recomendación:** tarjeta "Térmico", confianza 1.3 % y el motivo.
-6. **Reglas:** el aviso "Las reglas corrigieron al modelo", el ranking con Humedad 97.3 % bloqueada y la sección "Descartados por las reglas".
-7. **Plan:** empaque, costo estimado, indicación y riego sugerido.
-8. **Registro y folio:** "Registrar pedido" → pantalla de confirmación con el folio `VIV-AAAAMMDD-0001`.
-9. **Consulta por folio:** ícono de recibo en el catálogo → escribir el folio → el pedido guardado con la misma recomendación.
-10. **Error de red (opcional):** detener Django y pulsar buscar o reintentar: mensaje "No se pudo conectar..." con botón Reintentar.
-11. **Respaldo del servidor (opcional):** la respuesta de `curl` del punto 3 y la salida de `python manage.py test`.
+1. **Catálogo:** `capturas/01_catalogo.jpg` y `capturas/01b_catalogo_final.jpg`.
+2. **Búsqueda** de "ficus": `capturas/02_busqueda.jpg`.
+3. **Detalle** del *Ficus lyrata*: `capturas/03_detalle.jpg`.
+4. **Entradas** (150 cm, maceta 32 cm, frágil, distancia 320, 3 días): `capturas/04a_entradas_planta.jpg` y `capturas/04b_entradas_trayecto.jpg`.
+5. **Selector de modelo** con el árbol preseleccionado y su descripción: `capturas/12_selector_arbol.jpg`.
+6. **Recomendación con el árbol:** Térmico 1.3 %, "Modelo: Árbol de decisión", aviso de corrección y ranking con Humedad 97.3 % bloqueada: `capturas/05_recomendacion_y_reglas.jpg`.
+7. **Descartados y plan:** `capturas/06_descartados_y_plan.jpg`.
+8. **Mismo caso con Random Forest:** selector en Bosque (`capturas/13_selector_bosque.jpg`) y recomendación Protegido 32.1 % con "Modelo: Random Forest" (`capturas/14_recomendacion_bosque.jpg`).
+9. **Registro y folio**, con el modelo: `capturas/07_folio.jpg`.
+10. **Consulta por folio** mostrando el modelo: `capturas/08_consulta_folio.jpg`.
+11. **Error de red** (opcional): `capturas/09_error_de_red.jpg`.
+12. **Respaldo del servidor** (opcional): `capturas/11a_curl_recomendar.txt` y `capturas/11b_pruebas_django.txt`.
