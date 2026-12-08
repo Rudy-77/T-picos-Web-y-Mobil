@@ -71,12 +71,12 @@ Pruebas automáticas: `python manage.py test` → 88 pruebas (40 del Proyecto 1 
 
 ## 5. Capturas del chat
 
-Tomadas en Chrome con la app web contra el backend de esta carpeta (en `capturas/`). Antes registré un pedido (el ficus del caso de corrección, folio `VIV-20261123-0001`) y escribí los mensajes en el chat; las respuestas son las reales del servidor.
+Tomadas en Chrome con la app web contra el backend de esta carpeta (en `capturas/`). Antes registré un pedido (el ficus del caso de corrección, folio `VIV-20261208-0001`) y escribí los mensajes en el chat; las respuestas son las reales del servidor.
 
 | Captura | Archivo | Mensaje |
 |---|---|---|
 | Saludo | `capturas/chat_01_saludo.jpg` | hola, buenas tardes |
-| Consulta con folio | `capturas/chat_02_consulta_con_folio.jpg` | ¿cómo va mi pedido VIV-20261123-0001? (resumen del pedido) |
+| Consulta con folio | `capturas/chat_02_consulta_con_folio.jpg` | ¿cómo va mi pedido VIV-20261208-0001? (resumen del pedido) |
 | Pregunta del dominio | `capturas/chat_03_pregunta_del_dominio.jpg` | ¿por qué me salió ese envío? (sin repetir el folio: usa el último que recordó el chat) |
 | Fuera de dominio | `capturas/chat_04_fuera_de_dominio.jpg` | ¿cuál es la capital de Francia? |
 | Extra: productos | `capturas/chat_05_productos.jpg` | ¿tienen helechos? (tarjeta que abre el detalle) |
@@ -84,8 +84,6 @@ Tomadas en Chrome con la app web contra el backend de esta carpeta (en `capturas
 | Extra: remite al recomendador | `capturas/chat_06_recomendar_envio_remite.jpg` | ¿qué envío me recomiendas para mandar un cactus? (botón al formulario, sin elegir envío) |
 | Extra: error de red | `capturas/chat_07_error_de_red.jpg` | con el servidor detenido: mensaje y botón «Reintentar» |
 | Explicación con el modelo usado | `capturas/chat_09_explica_con_modelo.jpg` | ¿por qué me salió ese envío? (pedido calculado con Random Forest) |
-
-Las capturas `chat_01` a `chat_08` son anteriores al selector de modelo; por eso la explicación de `chat_03` todavía no nombra el modelo.
 
 Selector de modelo en el formulario de envío (ficus, distancia 320, 3 días, otoño):
 

@@ -19,3 +19,6 @@ actividades/plataforma-entregas/
 .dart_tool/
 build/
 .flutter-plugins-dependencies
+
+# Apuntes personales
+proyectos/COMANDOS.md
