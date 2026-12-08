@@ -54,6 +54,11 @@ def producto_detalle(request, producto_id):
     return responder(servicios.producto_a_dict(producto))
 
 
+@solo_metodo("GET")
+def modelos(request):
+    return responder(servicios.listar_modelos())
+
+
 @csrf_exempt
 @solo_metodo("POST")
 def recomendar(request):
@@ -61,6 +66,8 @@ def recomendar(request):
         entradas, resultado = servicios.recomendar(leer_json(request))
     except servicios.ErrorDeEntrada as error:
         return responder(error.a_dict(), status=400)
+    except servicios.ModeloNoDisponible as error:
+        return responder(error.a_dict(), status=503)
     return responder({"entradas": entradas, "resultado": resultado})
 
 
@@ -71,6 +78,8 @@ def pedidos(request):
         pedido = servicios.registrar_pedido(leer_json(request))
     except servicios.ErrorDeEntrada as error:
         return responder(error.a_dict(), status=400)
+    except servicios.ModeloNoDisponible as error:
+        return responder(error.a_dict(), status=503)
     return responder(pedido, status=201)
 
 
