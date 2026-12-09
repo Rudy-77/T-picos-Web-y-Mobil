@@ -20,14 +20,14 @@ def responder(datos, status=200):
     return JsonResponse(datos, status=status, json_dumps_params={"ensure_ascii": False})
 
 
-def solo_metodo(metodo):
+def solo_metodo(*metodos):
     """Como require_GET/require_POST, pero el error 405 también sale en JSON."""
     def decorador(vista):
         @wraps(vista)
         def envoltura(request, *args, **kwargs):
-            if request.method != metodo:
-                respuesta = responder({"error": f"método no permitido; usa {metodo}"}, status=405)
-                respuesta["Allow"] = metodo
+            if request.method not in metodos:
+                respuesta = responder({"error": f"método no permitido; usa {' o '.join(metodos)}"}, status=405)
+                respuesta["Allow"] = ", ".join(metodos)
                 return respuesta
             return vista(request, *args, **kwargs)
         return envoltura
@@ -82,8 +82,11 @@ def recomendar(request):
 
 
 @csrf_exempt
-@solo_metodo("POST")
+@solo_metodo("GET", "POST")
 def pedidos(request):
+    if request.method == "GET":
+        lista = servicios.listar_pedidos()
+        return responder({"total": len(lista), "pedidos": lista})
     try:
         pedido = servicios.registrar_pedido(leer_json(request))
     except servicios.ErrorDeEntrada as error:

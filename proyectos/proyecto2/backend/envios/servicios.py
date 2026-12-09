@@ -144,6 +144,23 @@ def listar_modelos():
     return {"predeterminado": MODELO_PREDETERMINADO, "modelos": modelos_disponibles()}
 
 
+MAX_PEDIDOS_LISTADOS = 50
+
+
+def listar_pedidos():
+    """Los más recientes primero y solo en resumen: el detalle se pide por folio."""
+    return [
+        {
+            "folio": p.folio,
+            "creado_en": p.creado_en.isoformat(),
+            "producto": p.producto.nombre if p.producto else None,
+            "cantidad": p.cantidad,
+            "envio": p.envio,
+        }
+        for p in PedidoRepositorio.recientes(MAX_PEDIDOS_LISTADOS)
+    ]
+
+
 def buscar_pedido(folio):
     pedido = PedidoRepositorio.por_folio(folio)
     return pedido_a_dict(pedido) if pedido else None

@@ -67,7 +67,7 @@ Resultados reales de `curl` con el servidor corriendo (`python manage.py runserv
 
 Errores: mensaje vacío → 400 `{"error": "falta el mensaje", "campos": ["mensaje"]}`; `GET /api/asistente/` → 405 `{"error": "método no permitido; usa POST"}`.
 
-Pruebas automáticas: `python manage.py test` → 105 pruebas (40 del Proyecto 1 + 48 del asistente + 17 de la recuperación); `flutter test` → 24 (15 + 9 del chat); `flutter analyze` sin problemas.
+Pruebas automáticas: `python manage.py test` → 106 pruebas (40 del Proyecto 1 + 48 del asistente + 17 de la recuperación + 1 de la lista de pedidos); `flutter test` → 26 (15 + 9 del chat + 2 de la lista); `flutter analyze` sin problemas.
 
 ## 5. Capturas del chat
 
