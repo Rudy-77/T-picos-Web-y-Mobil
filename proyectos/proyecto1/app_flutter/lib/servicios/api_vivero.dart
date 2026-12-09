@@ -82,6 +82,13 @@ class ApiVivero {
     return Pedido.fromJson(await _enviar('/api/pedidos/', cuerpo));
   }
 
+  Future<List<PedidoEnLista>> listarPedidos() async {
+    final datos = await _pedir(() => _cliente.get(Uri.parse('$baseUrl/api/pedidos/')));
+    return (datos['pedidos'] as List)
+        .map((p) => PedidoEnLista.fromJson(p as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<Pedido> buscarPedido(String folio) async {
     final limpio = Uri.encodeComponent(folio.trim().toUpperCase());
     return Pedido.fromJson(

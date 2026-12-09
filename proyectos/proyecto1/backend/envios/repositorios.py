@@ -29,6 +29,10 @@ class ProductoRepositorio:
 
 class PedidoRepositorio:
     @staticmethod
+    def recientes(limite):
+        return Pedido.objects.select_related("producto").order_by("-creado_en", "-folio")[:limite]
+
+    @staticmethod
     def por_folio(folio):
         return Pedido.objects.select_related("producto").filter(folio=folio).first()
 

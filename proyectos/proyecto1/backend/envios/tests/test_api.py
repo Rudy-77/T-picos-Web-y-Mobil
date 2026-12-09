@@ -100,6 +100,16 @@ class PruebasApi(TestCase):
         self.assertTrue(pedido["resultado"]["corregido_por_reglas"])
         self.assertNotIn("resultado", pedido["entradas"])
 
+    def test_lista_de_pedidos_del_mas_nuevo_al_mas_viejo(self):
+        self.assertEqual(self.client.get("/api/pedidos/").json(), {"total": 0, "pedidos": []})
+        primero = self.post("/api/pedidos/", CARACTERISTICAS).json()
+        segundo = self.post("/api/pedidos/", CARACTERISTICAS).json()
+        lista = self.client.get("/api/pedidos/").json()
+        self.assertEqual(lista["total"], 2)
+        self.assertEqual([p["folio"] for p in lista["pedidos"]], [segundo["folio"], primero["folio"]])
+        # Solo resumen: las características del envío no se reparten en la lista.
+        self.assertEqual(set(lista["pedidos"][0]), {"folio", "creado_en", "producto", "cantidad", "envio"})
+
     def test_folios_consecutivos(self):
         primero = self.post("/api/pedidos/", CARACTERISTICAS).json()["folio"]
         segundo = self.post("/api/pedidos/", CARACTERISTICAS).json()["folio"]
@@ -134,7 +144,7 @@ class PruebasApi(TestCase):
             respuesta = self.client.get(url)
             self.assertEqual(respuesta.status_code, 404, url)
             self.assertIn("error", respuesta.json())
-        for metodo, url in [("get", "/api/recomendar/"), ("get", "/api/pedidos/"), ("post", "/api/productos/")]:
+        for metodo, url in [("get", "/api/recomendar/"), ("put", "/api/pedidos/"), ("post", "/api/productos/")]:
             respuesta = getattr(self.client, metodo)(url)
             self.assertEqual(respuesta.status_code, 405, url)
             self.assertIn("error", respuesta.json())

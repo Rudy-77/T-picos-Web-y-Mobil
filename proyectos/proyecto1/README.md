@@ -123,7 +123,7 @@ python manage.py runserver 127.0.0.1:8000
 
 `db.sqlite3` ya viene con las tablas y los 20 productos de prueba; `cargar_datos_prueba` se puede ejecutar varias veces sin duplicar. Para empezar de cero, borra `db.sqlite3` y repite los dos primeros comandos.
 
-Pruebas automáticas (40: reglas, estrategias, recomendador, caso de corrección, los tres modelos y endpoints):
+Pruebas automáticas (41: reglas, estrategias, recomendador, caso de corrección, los tres modelos y endpoints):
 
 ```bash
 python manage.py test
@@ -140,6 +140,7 @@ Para probar sin tocar `db.sqlite3` (que está en el repositorio), el servidor pu
 | `GET /api/modelos/` | modelos disponibles (`id`, `nombre`, `descripcion`, `listo`) y el predeterminado |
 | `POST /api/recomendar/` | recibe las 14 características y un `modelo` opcional; devuelve la recomendación sin registrar nada |
 | `POST /api/pedidos/` | recalcula en el servidor con el `modelo` elegido, registra el pedido y devuelve el folio (HTTP 201) |
+| `GET /api/pedidos/` | lista los 50 pedidos más recientes en resumen (folio, fecha, producto, cantidad y envío) |
 | `GET /api/pedidos/<folio>/` | consulta un pedido por folio |
 
 Cuerpo de `POST /api/recomendar/` (y de `/api/pedidos/`, que además acepta `producto_id` y `cantidad` opcionales):
@@ -206,7 +207,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 
 En un celular físico, usa la IP de la PC en la red WiFi y arranca Django con `runserver 0.0.0.0:8000` y `DJANGO_ALLOWED_HOSTS=<esa IP>`. El manifiesto de Android ya pide el permiso `INTERNET` y permite `http` sin TLS (solo para desarrollo). **Android no se probó** en este equipo porque no tiene el Android SDK; solo se probó en Chrome.
 
-Análisis y pruebas de la app (15 pruebas de widget con `MockClient`, sin servidor):
+Análisis y pruebas de la app (17 pruebas de widget con `MockClient`, sin servidor):
 
 ```bash
 flutter analyze
@@ -224,7 +225,7 @@ Pantallas: catálogo con búsqueda y botones para filtrar por categoría (planta
 - Un modelo cuyo archivo falta en el servidor aparece deshabilitado.
 - Si la lista no se puede cargar, la app lo avisa y sigue con el árbol.
 
-La recomendación, la confirmación y la consulta por folio muestran qué modelo se usó.
+La recomendación, la confirmación y la consulta por folio muestran qué modelo se usó. La pantalla de folio lista además los pedidos registrados; al tocar uno se consulta.
 
 ## GitHub Actions
 
@@ -243,6 +244,7 @@ La web y el apk se descargan de la ejecución, en **Artifacts** (`vivero-p1-web`
 - El árbol tiene hojas casi puras; cuando las reglas descartan la clase preferida, la alternativa suele tener confianza baja (1 a 3 %). Se muestra tal cual, sin maquillarla.
 - El Random Forest pesa 4.49 MB y tarda unas 5 veces más por predicción que el árbol (3.5 ms contra 0.7 ms en el equipo donde se midió). Con estos tamaños sigue siendo poco.
 - Los pedidos registrados antes del selector no guardaban el modelo, y la app los muestra como árbol porque era el único. La base entregada no tiene pedidos.
+- La app no tiene usuarios: la pantalla de folio y `GET /api/pedidos/` muestran los pedidos de **todos** a cualquiera. Sirve para la demostración, no para producción.
 - El folio se ordena como texto: funciona hasta 9 999 pedidos por día.
 - Si se pierde la respuesta de un `POST /api/pedidos/` y el usuario pulsa "Reintentar", podría registrarse un pedido duplicado (no hay llave de idempotencia).
 - Las fuentes (Bricolage Grotesque para títulos y Atkinson Hyperlegible para el texto, paquete `google_fonts` 8) se descargan de Google Fonts la primera vez que se abre la app; sin internet, la app usa la fuente del sistema y funciona igual. Las pruebas usan el tema con la fuente del sistema (`temaVivero(fuentesWeb: false)`) para no depender de la red.
