@@ -310,6 +310,17 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 
 Ícono de burbuja en la barra del catálogo → `PantallaChat`: burbujas, indicador mientras responde, error de red con «Reintentar», tres sugerencias al inicio y otras según cada respuesta (el servidor las manda en `sugerencias`), las fuentes de lo que salió del corpus, tarjetas de producto que abren el detalle, resumen del pedido y botón que abre el formulario de envío. Al registrar un pedido, la app recuerda su folio y lo manda como contexto. Se usa la misma `API_BASE_URL`.
 
+## GitHub Actions
+
+[`.github/workflows/vivero.yml`](../../.github/workflows/vivero.yml) (en la raíz del repositorio) corre al subir a `main` cambios de esta carpeta o del workflow, y a mano desde **Actions → Vivero → Run workflow**.
+
+| Tarea | Qué hace |
+|---|---|
+| `backend` | Python 3.14, `pip install -r requirements.txt`, `python manage.py test`; levanta el servidor con una base temporal y prueba con `curl` catálogo, recomendación, pedido con folio, consulta del folio y asistente |
+| `app` | Java 17 y Flutter 3.47.9: `pub get`, `analyze`, `test`, `build web` y `build apk` |
+
+La web y el apk se descargan de la ejecución, en **Artifacts** (`vivero-web` y `vivero-apk`). El apk apunta a `http://10.0.2.2:8000`, la computadora vista desde el emulador, y está firmado con la llave de depuración: sirve para probar, no para Play Store. No se ha probado instalado en un emulador o celular.
+
 ## Limitaciones conocidas
 
 - La recuperación compara letras, no significado: con otras palabras puede decir que no tiene algo que sí está en el corpus. En 16 preguntas nuevas contestó bien 7 (ver ENTREGA.md).
