@@ -312,11 +312,11 @@ Los folios se reconocen en varias formas (`VIV-20261123-0001`, `viv 20261123 000
 
 ## GitHub Actions
 
-[`.github/workflows/vivero.yml`](../../.github/workflows/vivero.yml) (en la raíz del repositorio) corre al subir a `main` cambios de esta carpeta o del workflow, y a mano desde **Actions → Vivero → Run workflow**.
+[`.github/workflows/vivero.yml`](../../.github/workflows/vivero.yml) (en la raíz del repositorio) corre al subir a `main` o abrir un pull request con cambios de esta carpeta o del workflow, y a mano desde **Actions → Vivero → Run workflow**.
 
 | Tarea | Qué hace |
 |---|---|
-| `backend` | Python 3.14, `pip install -r requirements.txt`, `python manage.py test`; levanta el servidor con una base temporal y prueba con `curl` catálogo, recomendación, pedido con folio, consulta del folio y asistente |
+| `backend` | Python 3.14 (con caché de pip), `pip install -r requirements.txt`, `makemigrations --check --dry-run`, `python manage.py test`; levanta el servidor con una base temporal y prueba con `curl` catálogo, recomendación, pedido con folio, consulta del folio y asistente |
 | `app` | Java 17 y Flutter 3.47.9: `pub get`, `analyze`, `test`, `build web` y `build apk` |
 
 La web y el apk se descargan de la ejecución, en **Artifacts** (`vivero-web` y `vivero-apk`). El apk apunta a `http://10.0.2.2:8000`, la computadora vista desde el emulador, y está firmado con la llave de depuración: sirve para probar, no para Play Store. No se ha probado instalado en un emulador o celular.

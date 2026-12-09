@@ -228,11 +228,11 @@ La recomendación, la confirmación y la consulta por folio muestran qué modelo
 
 ## GitHub Actions
 
-[`.github/workflows/vivero-proyecto1.yml`](../../.github/workflows/vivero-proyecto1.yml) (en la raíz del repositorio) corre al subir a `main` cambios de esta carpeta o del workflow, y a mano desde **Actions → Vivero Proyecto 1 → Run workflow**.
+[`.github/workflows/vivero-proyecto1.yml`](../../.github/workflows/vivero-proyecto1.yml) (en la raíz del repositorio) corre al subir a `main` o abrir un pull request con cambios de esta carpeta o del workflow, y a mano desde **Actions → Vivero Proyecto 1 → Run workflow**.
 
 | Tarea | Qué hace |
 |---|---|
-| `backend` | Python 3.14, `pip install -r requirements.txt`, `python manage.py test`; levanta el servidor con una base temporal y prueba con `curl` catálogo, modelos, recomendación, pedido con folio y consulta del folio |
+| `backend` | Python 3.14 (con caché de pip), `pip install -r requirements.txt`, `makemigrations --check --dry-run`, `python manage.py test`; levanta el servidor con una base temporal y prueba con `curl` catálogo, modelos, recomendación, pedido con folio y consulta del folio |
 | `app` | Java 17 y Flutter 3.47.9: `pub get`, `analyze`, `test`, `build web` y `build apk` |
 
 La web y el apk se descargan de la ejecución, en **Artifacts** (`vivero-p1-web` y `vivero-p1-apk`). El apk apunta a `http://10.0.2.2:8000`, la computadora vista desde el emulador, y está firmado con la llave de depuración: sirve para probar, no para Play Store. No se ha probado instalado en un emulador o celular.
